@@ -7,7 +7,7 @@ import { demoTarget } from '../../utils/demo-script'
 import type { DemoScriptScope } from '../../types/demo-script'
 import type { StudyScope } from '../../types/usability-study'
 import type { DesignTokenScope } from '../../types/design-token-package'
-import { previewIdentity } from '../../utils/preview-location'
+import { previewIdentity, resolvePreviewPage } from '../../utils/preview-location'
 import { searchTool } from '../../utils/search'
 import { useSession } from '@/app/stores/session'
 import { usePermissions } from '@/shared/auth/provider'
@@ -42,6 +42,7 @@ import {
   Dropdown as ADropdown,
   Menu as AMenu,
   MenuItem as AMenuItem,
+  Modal,
 } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import PrototypeWorkspace from '@/modules/protohub-manager-ui/components/PrototypeWorkspace.vue'
@@ -65,6 +66,9 @@ const { data, project, revision, loading, error, expired, load } = usePreview(()
 })
 const RevisionAssetsPanel = defineAsyncComponent(
   () => import('../../components/RevisionAssetsPanel.vue'),
+)
+const VideoNotesWorkspace = defineAsyncComponent(
+  () => import('../../components/VideoNotesWorkspace.vue'),
 )
 const RevisionMaterialsPanel = defineAsyncComponent(
   () => import('../../components/RevisionMaterialsPanel.vue'),
@@ -168,6 +172,50 @@ function openDelivery() {
 function closeDelivery() {
   deliveryPageId.value = undefined
   void nextTick(() => assetsTrigger.value?.$el.focus())
+}
+const videoNotesOpen = ref(false)
+const videoNotesPanel = ref<InstanceType<typeof VideoNotesWorkspace>>()
+function closeVideoNotes() {
+  videoNotesOpen.value = false
+  void nextTick(() => assetsTrigger.value?.$el.focus())
+}
+async function openVideoPage(pageId: string) {
+  const context = data.value
+  if (
+    !assetsAllowed.value ||
+    !context?.revisionId ||
+    navigationBlocked.value ||
+    resolvePreviewPage(context.pages, context.runtimeBaseUrl, pageId).invalid ||
+    (videoNotesPanel.value && !(await videoNotesPanel.value.canLeave()))
+  )
+    return
+  if (navigationGuarded.value && selectedPage.value?.pageId !== pageId) {
+    const confirmed = await new Promise<boolean>((resolve) =>
+      Modal.confirm({
+        title: t('proto.overviewLeaveTitle'),
+        content: t('proto.overviewLeaveHint'),
+        okText: t('proto.overviewLeaveConfirm'),
+        cancelText: t('common.cancel'),
+        onOk: () => resolve(true),
+        onCancel: () => resolve(false),
+      }),
+    )
+    if (!confirmed || data.value !== context || !assetsAllowed.value || navigationBlocked.value)
+      return
+  }
+  if (route.query.revisionId === context.revisionId && route.query.pageId === pageId) {
+    closeVideoNotes()
+    return
+  }
+  if (
+    await router.push({
+      path: route.path,
+      query: { revisionId: context.revisionId, pageId },
+      hash: '',
+    })
+  )
+    return
+  if (data.value === context && route.query.pageId === pageId) closeVideoNotes()
 }
 const materialsOpen = ref(false)
 const materialsPanel = ref<InstanceType<typeof RevisionMaterialsPanel>>()
@@ -275,6 +323,7 @@ watch(assetsAllowed, (allowed) => {
       copyOpen.value =
       viewportOpen.value =
       materialsOpen.value =
+      videoNotesOpen.value =
       functionalOpen.value =
         false
     traceOpen.value = false
@@ -616,6 +665,9 @@ function locateAnchor(anchor: ReviewAnchor) {
                   ><a-menu-item key="materials" @click="materialsOpen = true">{{
                     t('proto.materials')
                   }}</a-menu-item
+                  ><a-menu-item key="video-notes" @click="videoNotesOpen = true">{{
+                    t('proto.videoNotes')
+                  }}</a-menu-item
                   ><a-menu-item key="design-token-packages" @click="openTokenPackages">{{
                     t('proto.tokenPackages')
                   }}</a-menu-item
@@ -703,6 +755,16 @@ function locateAnchor(anchor: ReviewAnchor) {
     :scope="demoScope"
     :initial-target="demoLocation || undefined"
     @close="closeDemo"
+  />
+  <video-notes-workspace
+    v-if="videoNotesOpen && assetsAllowed && revision && data"
+    ref="videoNotesPanel"
+    :revision="revision"
+    :project="project"
+    :pages="data.pages"
+    :allowed="assetsAllowed"
+    @close="closeVideoNotes"
+    @page="openVideoPage"
   />
   <a-drawer
     :open="materialsOpen && assetsAllowed"

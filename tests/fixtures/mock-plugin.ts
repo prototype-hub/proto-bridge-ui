@@ -1,3 +1,4 @@
+import { resetVideoNotes, videoNotesResponse } from './video-notes'
 import { resetCodeMappings, codeMappingResponse } from './code-mapping'
 import { resetPageTrace, pageTraceResponse } from './page-trace'
 import {
@@ -311,6 +312,7 @@ function reset() {
   resetDemoScripts()
   resetViewportChecks()
   resetMaterials()
+  resetVideoNotes()
   resetReview()
   resetSystem()
   menus = structuredClone(initialMenus)
@@ -1134,6 +1136,22 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
       revisions,
       revisionPages,
       res,
+      send,
+    )
+  )
+    return true
+  if (
+    videoNotesResponse(
+      req,
+      res,
+      path,
+      method,
+      data,
+      bytes,
+      revisions,
+      revisionPages,
+      member,
+      now(),
       send,
     )
   )

@@ -13,6 +13,7 @@ import { searchLocales } from './search'
 import { copyInventoryLocales } from './copy-inventory'
 import { viewportCheckLocales } from './viewport-check'
 import { revisionMaterialLocales } from './revision-material'
+import { videoNotesLocales } from './video-notes'
 import { reviewAssociationLocales } from './review-associations'
 import { inspectToolLocales } from './inspect-tools'
 export const protoLocales = {
@@ -37,6 +38,7 @@ export const protoLocales = {
     compareLivePreview: '并排预览',
     ...searchLocales.zh,
     ...revisionMaterialLocales.zh,
+    ...videoNotesLocales.zh,
     ...viewportCheckLocales.zh,
     ...inspectToolLocales.zh,
     ...reviewAssociationLocales.zh,
@@ -877,6 +879,7 @@ export const protoLocales = {
     compareLivePreview: 'Side-by-side preview',
     ...searchLocales.en,
     ...revisionMaterialLocales.en,
+    ...videoNotesLocales.en,
     ...viewportCheckLocales.en,
     ...inspectToolLocales.en,
     ...reviewAssociationLocales.en,
