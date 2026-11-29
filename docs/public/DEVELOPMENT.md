@@ -1,5 +1,15 @@
 # 前端开发与共享组件
 
+## 构建期预览工具扩展
+
+本地可选模块通过 `ApplicationExtension.previewTools` 和 `publicShareTools` 注册 Vue 组件；基础构建的两个数组为空，不显示占位操作。宿主在现有预览 actions 区域挂载工具，公开工具仅在分享授权和固定修订上下文已解析后挂载。
+
+组件接收 `context` 与 `navigate({ revisionId, pageId }): Promise<boolean>`。成员上下文提供当前 actor、项目、版本、固定修订、选中页、可用页面引用与编辑/忙碌状态；公开上下文仅提供已有分享 grant、固定修订、选中页、可用页面和忙碌状态。grant 只属于可信构建期模块，不传入原型 iframe、复制链接或 postMessage。页面引用只来自唯一且可导航的清单身份。
+
+工具请求页面切换必须等待 `navigate`：宿主先检查当前 actor/grant 与修订、真实页面、忙碌和未保存内容，再沿现有 router/离开守卫导航，并复核完成后的页面身份。返回 false 时工具应暂停自己的自动导航，等待用户显式继续；不要直接调用 router 或工作区内部方法。账号、修订、分享 grant 变化后，工具必须取消请求和定时器、移除旧上下文内容。
+
+针对性入口为 `tests/unit/extensions.test.ts` 与 `tests/unit/workspace-tools.test.ts`；这些验证扩展合并和导航契约，不代表任何可选模块的业务服务已经验收。
+
 使用 README 指定 Node.js/pnpm 与锁文件安装依赖。`src/modules` 放业务模块，`src/shared` 仅存多模块复用能力；保持现有 hooks、组件、类型、API与工具的职责，不按每个小功能增加层级。
 
 ```bash

@@ -13,9 +13,10 @@ import type {
 const part = encodeURIComponent
 const base = (versionId: string, revisionId: string) =>
   `/prototype-hub/versions/${part(versionId)}/revisions/${part(revisionId)}/demo-scripts`
-const publicBase = (share: PublicShare) =>
+export type PublicDemoScriptGrant = Pick<PublicShare, 'token' | 'revisionId' | 'accessKey'>
+const publicBase = (share: PublicDemoScriptGrant) =>
   `/prototype-hub/public/shares/${part(share.token)}/demo-scripts`
-const grant = (share: PublicShare) => ({
+const grant = (share: PublicDemoScriptGrant) => ({
   revisionId: share.revisionId,
   accessKey: share.accessKey,
 })
@@ -55,7 +56,7 @@ export const demoScriptApi = {
   ) =>
     (await request.post<boolean>(`${base(version, revision)}/${part(id)}/_delete`, input, options))
       .result,
-  publicQuery: async (share: PublicShare, pageIndex: number, options?: RequestOptions) =>
+  publicQuery: async (share: PublicDemoScriptGrant, pageIndex: number, options?: RequestOptions) =>
     (
       await publicRequest.post<PageResult<PublicDemoScriptSummary>>(
         `${publicBase(share)}/_query`,
@@ -63,7 +64,7 @@ export const demoScriptApi = {
         options,
       )
     ).result,
-  publicGet: async (share: PublicShare, id: string, options?: RequestOptions) =>
+  publicGet: async (share: PublicDemoScriptGrant, id: string, options?: RequestOptions) =>
     (
       await publicRequest.post<PublicDemoScript>(
         `${publicBase(share)}/${part(id)}/context`,

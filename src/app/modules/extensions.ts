@@ -1,7 +1,7 @@
 import type { MenuEntryRegistry } from '@/shared/router/menu-entry'
 import type { Component } from 'vue'
 import type { ReviewGrant } from '@/modules/protohub-manager-ui/api/review'
-import type { ReviewContext, ReviewThread } from '@/modules/protohub-manager-ui/types'
+import type { PublicShare, ReviewContext, ReviewThread } from '@/modules/protohub-manager-ui/types'
 
 /** Trusted shell scope for optional tools; never passed into the prototype iframe. */
 export interface ReviewThreadToolContext {
@@ -28,6 +28,35 @@ export interface ComparisonTool {
   component: Component
 }
 
+/** Fixed shell identities for optional preview tools; runtime URLs never enter this contract. */
+export interface WorkspaceToolPage {
+  pageId: string
+  name: string
+}
+export interface WorkspaceToolContext {
+  revisionId: string
+  pageId?: string
+  pages: WorkspaceToolPage[]
+  disabled: boolean
+}
+export interface PreviewToolContext extends WorkspaceToolContext {
+  actorId: string
+  projectId: string
+  versionId: string
+  canEdit: boolean
+}
+export type PublicShareToolGrant = Pick<PublicShare, 'token' | 'revisionId' | 'accessKey'> & {
+  accessKey: string
+}
+/** The public grant belongs only to trusted build-time tools, never the prototype document. */
+export interface PublicShareToolContext extends WorkspaceToolContext {
+  grant: PublicShareToolGrant
+}
+export type WorkspaceToolNavigate = (target: {
+  revisionId: string
+  pageId: string
+}) => Promise<boolean>
+
 /** Local build-time modules use the existing menu and locale boundaries; no runtime code is fetched. */
 export interface ApplicationExtension extends Partial<MenuEntryRegistry> {
   locales?: { zh: Record<string, unknown>; en: Record<string, unknown> }
@@ -37,6 +66,8 @@ export interface ApplicationExtension extends Partial<MenuEntryRegistry> {
   /** Optional sign-in tools share the password form's serialized task and navigation. */
   loginTools?: Component[]
   reviewThreadTools?: Component[]
+  previewTools?: Component[]
+  publicShareTools?: Component[]
 }
 
 export function mergeExtensions(modules: Record<string, { default: ApplicationExtension }>) {
@@ -50,6 +81,8 @@ export function mergeExtensions(modules: Record<string, { default: ApplicationEx
   const comparisonTools: ComparisonTool[] = []
   const loginTools: Component[] = []
   const reviewThreadTools: Component[] = []
+  const previewTools: Component[] = []
+  const publicShareTools: Component[] = []
   for (const key of Object.keys(modules).sort()) {
     const extension = modules[key]!.default
     Object.assign(registry.componentMap, extension.componentMap)
@@ -59,10 +92,21 @@ export function mergeExtensions(modules: Record<string, { default: ApplicationEx
     comparisonTools.push(...(extension.comparisonTools || []))
     loginTools.push(...(extension.loginTools || []))
     reviewThreadTools.push(...(extension.reviewThreadTools || []))
+    previewTools.push(...(extension.previewTools || []))
+    publicShareTools.push(...(extension.publicShareTools || []))
     for (const language of ['zh', 'en'] as const)
       Object.assign(locales[language], extension.locales?.[language])
   }
-  return { ...registry, locales, versionTools, comparisonTools, loginTools, reviewThreadTools }
+  return {
+    ...registry,
+    locales,
+    versionTools,
+    comparisonTools,
+    loginTools,
+    reviewThreadTools,
+    previewTools,
+    publicShareTools,
+  }
 }
 
 export const extensions = mergeExtensions(
