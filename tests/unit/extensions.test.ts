@@ -11,6 +11,8 @@ it('keeps the basic edition registry empty without locally assembled modules', (
     comparisonTools: [],
     loginTools: [],
     reviewThreadTools: [],
+    previewTools: [],
+    publicShareTools: [],
   })
 })
 
@@ -65,4 +67,13 @@ it('merges optional review tools without enabling any in the basic edition', () 
     'First',
     'Last',
   ])
+})
+
+it('merges optional preview tools in module order and leaves both basic surfaces empty', () => {
+  const result = mergeExtensions({
+    '/z': { default: { previewTools: [{ name: 'Last' }], publicShareTools: [{ name: 'Public' }] } },
+    '/a': { default: { previewTools: [{ name: 'First' }] } },
+  })
+  expect(result.previewTools.map((tool) => 'name' in tool && tool.name)).toEqual(['First', 'Last'])
+  expect(result.publicShareTools).toHaveLength(1)
 })

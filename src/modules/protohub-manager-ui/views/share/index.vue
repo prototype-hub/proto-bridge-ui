@@ -36,7 +36,12 @@ import {
 } from '@/modules/protohub-manager-ui/hooks/useReviewThreadsOverview'
 import PrototypeWorkspace from '@/modules/protohub-manager-ui/components/PrototypeWorkspace.vue'
 import LoadState from '@/shared/components/LoadState.vue'
-import { extensions, type ReviewThreadToolContext } from '@/app/modules/extensions'
+import { workspaceToolPages, useWorkspaceToolNavigation } from '@/app/modules/workspace-tools'
+import {
+  extensions,
+  type ReviewThreadToolContext,
+  type PublicShareToolContext,
+} from '@/app/modules/extensions'
 const { t } = useI18n()
 // Capture and clean before workspace setup can canonicalize its page link and drop the fragment.
 const invitation = useShareInvitation()
@@ -229,6 +234,41 @@ const navigationGuarded = computed(
     feedback.assignment.editing.value ||
     feedback.assignment.unknown.value,
 )
+const publicShareToolContext = computed<PublicShareToolContext | undefined>(() => {
+  const current = share.value,
+    context = resource.data.value.context
+  return current?.accessKey && context && current.revisionId === context.revisionId
+    ? {
+        grant: {
+          token: current.token,
+          revisionId: current.revisionId,
+          accessKey: current.accessKey,
+        },
+        revisionId: current.revisionId,
+        pageId: selectedPage.value?.pageId,
+        pages: workspaceToolPages(context),
+        disabled: navigationBlocked.value,
+      }
+    : undefined
+})
+const navigatePublicShareTool = useWorkspaceToolNavigation(() => {
+  const fixed = publicShareToolContext.value,
+    context = resource.data.value.context
+  return fixed && context
+    ? {
+        key: JSON.stringify([
+          fixed.grant.token,
+          fixed.grant.accessKey,
+          fixed.revisionId,
+          route.path,
+        ]),
+        context,
+        pageId: fixed.pageId,
+        blocked: navigationBlocked.value,
+        guarded: navigationGuarded.value,
+      }
+    : undefined
+})
 async function viewOverview(thread: ReviewThread) {
   if (navigationBlocked.value || !overview.readable.value || !resource.data.value.context) return
   if (await threadLocation.view(thread, resource.data.value.context)) overviewOpen.value = false
@@ -365,6 +405,15 @@ watch(
         @element-capture="capturedElement"
         @page-change="selectedPage = $event"
         ><template #actions>
+          <template v-if="publicShareToolContext">
+            <component
+              :is="tool"
+              v-for="(tool, index) in extensions.publicShareTools"
+              :key="index"
+              :context="publicShareToolContext"
+              :navigate="navigatePublicShareTool"
+            />
+          </template>
           <a-button
             v-if="share?.reviewEnabled && share.accessKey && resource.data.value.context"
             ref="studyTrigger"

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 defineOptions({ name: 'PreviewView' })
 import LoadState from '@/shared/components/LoadState.vue'
+import { extensions, type PreviewToolContext } from '@/app/modules/extensions'
+import { workspaceToolPages, useWorkspaceToolNavigation } from '@/app/modules/workspace-tools'
 import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { demoTarget } from '../../utils/demo-script'
@@ -551,6 +553,38 @@ const navigationGuarded = computed(
     feedback.assignment.editing.value ||
     feedback.assignment.unknown.value,
 )
+const previewToolContext = computed<PreviewToolContext | undefined>(() =>
+  assetsAllowed.value && data.value && project.value && revision.value && session.user?.id
+    ? {
+        actorId: session.user.id,
+        projectId: project.value.id,
+        versionId: revision.value.versionId,
+        revisionId: revision.value.id,
+        pageId: selectedPage.value?.pageId,
+        pages: workspaceToolPages(data.value),
+        canEdit: projectAllows(project.value, 'edit') && permissions.can(p.version.save),
+        disabled: navigationBlocked.value,
+      }
+    : undefined,
+)
+const navigatePreviewTool = useWorkspaceToolNavigation(() => {
+  const fixed = previewToolContext.value
+  return fixed && data.value
+    ? {
+        key: JSON.stringify([
+          fixed.actorId,
+          fixed.projectId,
+          fixed.versionId,
+          fixed.revisionId,
+          route.path,
+        ]),
+        context: data.value,
+        pageId: fixed.pageId,
+        blocked: navigationBlocked.value,
+        guarded: navigationGuarded.value,
+      }
+    : undefined
+})
 async function viewOverview(thread: ReviewThread) {
   if (navigationBlocked.value || !overview.readable.value || !data.value) return
   if (await threadLocation.view(thread, data.value)) overviewOpen.value = false
@@ -618,7 +652,14 @@ function locateAnchor(anchor: ReviewAnchor) {
           @runtime-ready="runtimeReady"
         >
           <template #actions
-            ><a-dropdown v-if="assetsAllowed" :trigger="['click']"
+            ><component
+              :is="tool"
+              v-for="(tool, index) in extensions.previewTools"
+              :key="index"
+              :context="previewToolContext"
+              :navigate="navigatePreviewTool"
+            />
+            <a-dropdown v-if="assetsAllowed" :trigger="['click']"
               ><a-button ref="assetsTrigger" class="page-resource-trigger"
                 ><span class="page-resource-label">{{ t('proto.pageResources') }}</span
                 ><down-outlined aria-hidden="true" /></a-button
