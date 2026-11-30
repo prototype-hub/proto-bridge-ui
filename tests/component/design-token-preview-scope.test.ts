@@ -201,6 +201,12 @@ it.each([
   ['revision', 401],
   ['revision', 403],
   ['revision', 404],
+  ['pages', 401],
+  ['pages', 403],
+  ['pages', 404],
+  ['runtime', 401],
+  ['runtime', 403],
+  ['runtime', 404],
 ] as const)('clears captured member state on a fresh %s %s denial', async (resource, status) => {
   const { wrapper } = await setup()
   await vi.advanceTimersByTimeAsync(300000)
@@ -209,7 +215,11 @@ it.each([
       ? projectsApi.get
       : resource === 'version'
         ? versionsApi.get
-        : versionsApi.revision
+        : resource === 'pages'
+          ? versionsApi.revisionPages
+          : resource === 'runtime'
+            ? versionsApi.revisionPreviewSession
+            : versionsApi.revision
   vi.mocked(method).mockRejectedValueOnce(new ApiError('member scope unavailable', status))
   await reauthorize(wrapper)
   expect(wrapper.findComponent(DesignTokenPackagesWorkspace).exists()).toBe(false)
@@ -228,9 +238,6 @@ it('clears captured state when a fresh project response denies READ', async () =
 it.each([
   ['project', 500],
   ['project', 0],
-  ['runtime', 401],
-  ['runtime', 403],
-  ['runtime', 404],
   ['runtime', 500],
 ] as const)('preserves the member draft for a %s %s failure', async (resource, status) => {
   const { wrapper, workspace } = await setup()

@@ -1,7 +1,11 @@
 <script setup lang="ts">
 defineOptions({ name: 'PreviewView' })
 import LoadState from '@/shared/components/LoadState.vue'
-import { extensions, type PreviewToolContext } from '@/app/modules/extensions'
+import {
+  extensions,
+  type PreviewToolContext,
+  type PreviewResourceTool,
+} from '@/app/modules/extensions'
 import { workspaceToolPages, useWorkspaceToolNavigation } from '@/app/modules/workspace-tools'
 import { computed, defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -24,6 +28,7 @@ import type {
   ReviewAnchor,
   ReviewElementTarget,
   ReviewThread,
+  Project,
 } from '@/modules/protohub-manager-ui/types'
 import CopyInventoryDrawer from '@/modules/protohub-manager-ui/components/CopyInventoryDrawer.vue'
 import FunctionalSpecsSidebar from '@/modules/protohub-manager-ui/components/FunctionalSpecsSidebar.vue'
@@ -65,6 +70,7 @@ function revokeTokenPackages() {
 const { data, project, revision, loading, error, expired, load } = usePreview(() => {
   revokeTokenPackages()
   revokeStudies()
+  revokeResourceTool()
 })
 const RevisionAssetsPanel = defineAsyncComponent(
   () => import('../../components/RevisionAssetsPanel.vue'),
@@ -267,6 +273,21 @@ function closeCopy() {
   void nextTick(() => assetsTrigger.value?.$el.focus())
 }
 const assetsTrigger = ref<{ $el: HTMLElement }>()
+const resourceTool = shallowRef<PreviewResourceTool>()
+const resourceScope = shallowRef<{ context: PreviewToolContext; project: Project }>()
+function revokeResourceTool() {
+  resourceTool.value = undefined
+  resourceScope.value = undefined
+}
+function openResourceTool(tool: PreviewResourceTool) {
+  if (!previewToolContext.value || !project.value) return
+  resourceScope.value = { context: previewToolContext.value, project: project.value }
+  resourceTool.value = tool
+}
+function closeResourceTool() {
+  revokeResourceTool()
+  void nextTick(() => (assetsTrigger.value?.$el || reauthorizeTrigger.value?.$el)?.focus())
+}
 const reauthorizeTrigger = ref<{ $el: HTMLElement }>()
 const assetsAllowed = computed(
   () =>
@@ -567,6 +588,61 @@ const previewToolContext = computed<PreviewToolContext | undefined>(() =>
       }
     : undefined,
 )
+// The member resource owns no runtime URL and survives only runtime-grant expiry.
+watch(
+  () =>
+    [
+      session.user?.id,
+      String(route.params.projectId),
+      String(route.params.versionId),
+      previewIdentity(route.query.revisionId),
+      permissions.can(p.version.query),
+      project.value,
+      revision.value,
+      previewToolContext.value,
+    ] as const,
+  (
+    [actor, projectId, versionId, revisionId, canQuery, currentProject, currentRevision, context],
+    previous,
+  ) => {
+    const fixed = resourceScope.value
+    if (!fixed) return
+    if (
+      actor !== fixed.context.actorId ||
+      projectId !== fixed.context.projectId ||
+      versionId !== fixed.context.versionId ||
+      revisionId === null ||
+      (revisionId !== undefined && revisionId !== fixed.context.revisionId) ||
+      (revisionId === undefined && previous?.[3] !== undefined) ||
+      !canQuery ||
+      (currentProject &&
+        (currentProject.id !== fixed.context.projectId ||
+          !projectAllows(currentProject, 'read'))) ||
+      (currentRevision &&
+        (currentRevision.id !== fixed.context.revisionId ||
+          currentRevision.projectId !== fixed.context.projectId ||
+          currentRevision.versionId !== fixed.context.versionId))
+    )
+      revokeResourceTool()
+    else if (currentProject || context)
+      resourceScope.value = {
+        context: context || fixed.context,
+        project: currentProject || fixed.project,
+      }
+  },
+  { flush: 'sync' },
+)
+const resourceToolContext = computed<PreviewToolContext | undefined>(() => {
+  const fixed = resourceScope.value
+  return fixed
+    ? {
+        ...fixed.context,
+        canEdit: projectAllows(fixed.project, 'edit') && permissions.can(p.version.save),
+        disabled: navigationBlocked.value,
+        navigationDisabled: !assetsAllowed.value,
+      }
+    : undefined
+})
 const navigatePreviewTool = useWorkspaceToolNavigation(() => {
   const fixed = previewToolContext.value
   return fixed && data.value
@@ -664,7 +740,7 @@ function locateAnchor(anchor: ReviewAnchor) {
                 ><span class="page-resource-label">{{ t('proto.pageResources') }}</span
                 ><down-outlined aria-hidden="true" /></a-button
               ><template #overlay
-                ><a-menu
+                ><a-menu class="page-resource-menu"
                   ><a-menu-item key="search"
                     ><router-link
                       :to="{
@@ -725,7 +801,13 @@ function locateAnchor(anchor: ReviewAnchor) {
                   }}</a-menu-item
                   ><a-menu-item key="assets" @click="assetsOpen = true">{{
                     t('proto.originalAssets')
-                  }}</a-menu-item></a-menu
+                  }}</a-menu-item
+                  ><a-menu-item
+                    v-for="tool in extensions.previewResourceTools"
+                    :key="`extension-${tool.key}`"
+                    @click="openResourceTool(tool)"
+                    >{{ t(tool.labelKey) }}</a-menu-item
+                  ></a-menu
                 ></template
               ></a-dropdown
             ><a-button
@@ -846,6 +928,14 @@ function locateAnchor(anchor: ReviewAnchor) {
       @close="finishApproval"
     />
   </a-drawer>
+  <component
+    :is="resourceTool?.component"
+    v-if="resourceTool && resourceToolContext"
+    :open="true"
+    :context="resourceToolContext"
+    :navigate="navigatePreviewTool"
+    @close="closeResourceTool"
+  />
   <delivery-document-workspace
     v-if="documentOpen && assetsAllowed && project && revision && data"
     :project="project"
@@ -932,6 +1022,10 @@ function locateAnchor(anchor: ReviewAnchor) {
   />
 </template>
 <style scoped>
+.page-resource-menu {
+  max-height: 70dvh;
+  overflow-y: auto;
+}
 .page-resource-trigger {
   display: inline-flex;
   align-items: center;

@@ -11,6 +11,7 @@ it('keeps the basic edition registry empty without locally assembled modules', (
     comparisonTools: [],
     loginTools: [],
     reviewThreadTools: [],
+    previewResourceTools: [],
     previewTools: [],
     publicShareTools: [],
   })
@@ -76,4 +77,26 @@ it('merges optional preview tools in module order and leaves both basic surfaces
   })
   expect(result.previewTools.map((tool) => 'name' in tool && tool.name)).toEqual(['First', 'Last'])
   expect(result.publicShareTools).toHaveLength(1)
+})
+
+it('keeps resource workspaces optional and preserves their stable module order', () => {
+  const result = mergeExtensions({
+    '/z': {
+      default: {
+        previewResourceTools: [
+          { key: 'last', labelKey: 'last.title', component: { name: 'Last' } },
+        ],
+      },
+    },
+    '/a': {
+      default: {
+        previewResourceTools: [
+          { key: 'first', labelKey: 'first.title', component: { name: 'First' } },
+        ],
+      },
+    },
+  })
+  expect(result.previewResourceTools.map((tool) => tool.key)).toEqual(['first', 'last'])
+  expect(result.previewTools).toEqual([])
+  expect(mergeExtensions({}).previewResourceTools).toEqual([])
 })
