@@ -42,7 +42,6 @@ export function usePreview(onMemberUnavailable?: () => void) {
     loading.value = true
     error.value = ''
     expired.value = false
-    let memberScopeResolved = false
     try {
       if (revisionId === null) throw new Error(t('proto.invalidPageTarget'))
       const [selectedProject, version] = await Promise.all([
@@ -74,7 +73,6 @@ export function usePreview(onMemberUnavailable?: () => void) {
         onMemberUnavailable?.()
         throw new Error(t('proto.projectUnavailable'))
       }
-      memberScopeResolved = true
       const [pages, session] = await Promise.all([
         versionsApi.revisionPages(versionId, selectedRevision.id, options),
         versionsApi.revisionPreviewSession(versionId, selectedRevision.id, options),
@@ -108,11 +106,7 @@ export function usePreview(onMemberUnavailable?: () => void) {
         (cause instanceof ApiError && cause.cancelled)
       )
         return
-      if (
-        cause instanceof ApiError &&
-        !memberScopeResolved &&
-        [401, 403, 404].includes(cause.status)
-      )
+      if (cause instanceof ApiError && [401, 403, 404].includes(cause.status))
         onMemberUnavailable?.()
       data.value = undefined
       error.value = cause instanceof Error ? cause.message : t('common.unknown')

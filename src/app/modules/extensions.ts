@@ -40,6 +40,8 @@ export interface WorkspaceToolContext {
   disabled: boolean
 }
 export interface PreviewToolContext extends WorkspaceToolContext {
+  /** Member resources remain usable while the prototype runtime grant is unavailable. */
+  navigationDisabled?: boolean
   actorId: string
   projectId: string
   versionId: string
@@ -57,6 +59,13 @@ export type WorkspaceToolNavigate = (target: {
   pageId: string
 }) => Promise<boolean>
 
+/** A low-frequency workspace opens from the existing Page resources menu. */
+export interface PreviewResourceTool {
+  key: string
+  labelKey: string
+  component: Component
+}
+
 /** Local build-time modules use the existing menu and locale boundaries; no runtime code is fetched. */
 export interface ApplicationExtension extends Partial<MenuEntryRegistry> {
   locales?: { zh: Record<string, unknown>; en: Record<string, unknown> }
@@ -66,6 +75,7 @@ export interface ApplicationExtension extends Partial<MenuEntryRegistry> {
   /** Optional sign-in tools share the password form's serialized task and navigation. */
   loginTools?: Component[]
   reviewThreadTools?: Component[]
+  previewResourceTools?: PreviewResourceTool[]
   previewTools?: Component[]
   publicShareTools?: Component[]
 }
@@ -81,6 +91,7 @@ export function mergeExtensions(modules: Record<string, { default: ApplicationEx
   const comparisonTools: ComparisonTool[] = []
   const loginTools: Component[] = []
   const reviewThreadTools: Component[] = []
+  const previewResourceTools: PreviewResourceTool[] = []
   const previewTools: Component[] = []
   const publicShareTools: Component[] = []
   for (const key of Object.keys(modules).sort()) {
@@ -92,6 +103,7 @@ export function mergeExtensions(modules: Record<string, { default: ApplicationEx
     comparisonTools.push(...(extension.comparisonTools || []))
     loginTools.push(...(extension.loginTools || []))
     reviewThreadTools.push(...(extension.reviewThreadTools || []))
+    previewResourceTools.push(...(extension.previewResourceTools || []))
     previewTools.push(...(extension.previewTools || []))
     publicShareTools.push(...(extension.publicShareTools || []))
     for (const language of ['zh', 'en'] as const)
@@ -104,6 +116,7 @@ export function mergeExtensions(modules: Record<string, { default: ApplicationEx
     comparisonTools,
     loginTools,
     reviewThreadTools,
+    previewResourceTools,
     previewTools,
     publicShareTools,
   }
