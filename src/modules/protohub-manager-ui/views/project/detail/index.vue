@@ -1,6 +1,13 @@
 <script setup lang="ts">
 defineOptions({ name: 'ProjectDetailView' })
-import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  ref,
+  watch,
+  type ComponentPublicInstance,
+} from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Space as ASpace, Tag as ATag, Alert as AAlert } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
@@ -130,6 +137,34 @@ const columns = computed(() => [
 const creationAction = ref<HTMLElement>()
 const listHeading = ref<HTMLElement>()
 const shareEntries = ref<HTMLElement>()
+const versionToolElements = new Map<string, HTMLElement>()
+const versionToolKey = (versionId: string, index: number) => JSON.stringify([versionId, index])
+function registerVersionTool(
+  versionId: string,
+  index: number,
+  element: Element | ComponentPublicInstance | null,
+) {
+  const key = versionToolKey(versionId, index)
+  if (element instanceof HTMLElement) versionToolElements.set(key, element)
+  else versionToolElements.delete(key)
+}
+async function refreshVersionTool(versionId: string, index: number) {
+  const projectId = route.params.id,
+    actorId = session.user?.id
+  await refresh()
+  await nextTick()
+  if (
+    route.params.id !== projectId ||
+    session.user?.id !== actorId ||
+    resource.data.value.project?.id !== projectId
+  )
+    return
+  const trigger = versionToolElements
+    .get(versionToolKey(versionId, index))
+    ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+  if (trigger?.isConnected) trigger.focus()
+  else listHeading.value?.focus()
+}
 let shareEntryFocused = false
 watch(
   () => [route.params.id, route.query.focus],
@@ -347,13 +382,17 @@ watch(
                 >{{ t('proto.revisionHistory') }}</permission-button
               >
               <template v-if="resource.data.value.project">
-                <component
-                  :is="tool"
+                <span
                   v-for="(tool, index) in extensions.versionTools"
                   :key="index"
-                  :project="resource.data.value.project"
-                  :version="record"
-                />
+                  :ref="(element) => registerVersionTool(record.id, index, element)"
+                  class="version-tool-slot"
+                  ><component
+                    :is="tool"
+                    :project="resource.data.value.project"
+                    :version="record"
+                    @changed="refreshVersionTool(record.id, index)"
+                /></span>
               </template>
               <details
                 v-if="
@@ -504,6 +543,9 @@ watch(
   overflow-wrap: anywhere;
 }
 .version-metadata,
+.version-tool-slot {
+  display: inline-flex;
+}
 .version-actions {
   display: flex;
   flex-wrap: wrap;
