@@ -70,16 +70,23 @@ const copyModal = () =>
   new DOMWrapper(document.body)
     .findAll('.ant-modal')
     .find((item) => item.find('.ant-modal-title').text() === '复制分享')!
-async function render(permission = true) {
+async function render(permission = true, projectType?: string | null) {
   const router = createRouter({
     history: createMemoryHistory('/tools'),
     routes: [{ path: '/share/:token', component: { render: () => h('div') } }],
   })
   await router.push('/share/fixture')
   const wrapper = mount(ShareDialog, {
-    props: { project, version },
+    props: { project: { ...project, projectType } as Project, version },
     attachTo: document.body,
-    global: { plugins: [i18n, router], provide: { [permissionKey]: { can: () => permission } } },
+    global: {
+      plugins: [i18n, router],
+      provide: { [permissionKey]: { can: () => permission } },
+      stubs: {
+        ReviewPolicyDialog: { template: '<div data-review-policy />' },
+        ReviewInvitationsDialog: { template: '<div data-review-invitations />' },
+      },
+    },
   })
   wrappers.push(wrapper)
   await flushPromises()
@@ -249,4 +256,53 @@ describe('inactive shares', () => {
       expect(menu.findAll('[role="menuitem"]').some((item) => item.text() === '删除')).toBe(true)
     }
   })
+})
+
+it.each([
+  ['prototype', true],
+  [undefined, true],
+  [null, true],
+  ['ui_design', false],
+  ['unavailable-module', false],
+] as const)(
+  'keeps share lifecycle actions without unsupported review tools for %s',
+  async (type, supported) => {
+    await render(true, type)
+    await modal().get('.share-row button[aria-label^="更多操作"]').trigger('click')
+    await flushPromises()
+    const menu = new DOMWrapper(document.body)
+      .findAll('.ant-dropdown-menu')
+      .filter((item) => !item.element.closest('.ant-dropdown-hidden'))
+      .at(-1)!
+    expect(menu.text().includes(protoLocales.zh.reviewInvitations)).toBe(supported)
+    expect(menu.text().includes(protoLocales.zh.reviewSettings)).toBe(supported)
+    for (const label of [
+      protoLocales.zh.pauseShare,
+      protoLocales.zh.rotateShare,
+      protoLocales.zh.revokeShare,
+      '删除',
+    ])
+      expect(menu.text()).toContain(label)
+    expect(modal().find('.share-row button[aria-label="复制"]').exists()).toBe(true)
+  },
+)
+
+it('closes a prototype review dialog when the same management surface changes content type', async () => {
+  const wrapper = await render(true, 'prototype')
+  await modal().get('.share-row button[aria-label^="更多操作"]').trigger('click')
+  await flushPromises()
+  const menu = new DOMWrapper(document.body)
+    .findAll('.ant-dropdown-menu')
+    .filter((item) => !item.element.closest('.ant-dropdown-hidden'))
+    .at(-1)!
+  await menu
+    .findAll('[role="menuitem"]')
+    .find((item) => item.text() === protoLocales.zh.reviewSettings)!
+    .trigger('click')
+  await flushPromises()
+  expect(wrapper.find('[data-review-policy]').exists()).toBe(true)
+  await wrapper.setProps({ project: { ...project, projectType: 'ui_design' } })
+  await flushPromises()
+  expect(wrapper.find('[data-review-policy]').exists()).toBe(false)
+  expect(wrapper.find('[data-review-invitations]').exists()).toBe(false)
 })

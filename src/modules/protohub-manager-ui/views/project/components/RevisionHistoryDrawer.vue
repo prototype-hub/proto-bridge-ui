@@ -22,8 +22,10 @@ import LoadState from '@/shared/components/LoadState.vue'
 import PermissionButton from '@/shared/components/PermissionButton.vue'
 import TextEllipsis from '@/shared/components/TextEllipsis.vue'
 import { applicationUrl } from '@/modules/protohub-manager-ui/utils/urls'
+import { isPrototypeProjectType } from '@/app/modules/project-types'
 
 const props = defineProps<{ version?: Version; project?: Project }>()
+const prototypeProject = computed(() => isPrototypeProjectType(props.project?.projectType))
 const RevisionQualityDrawer = defineAsyncComponent(() => import('./RevisionQualityDrawer.vue'))
 const RevisionAssetsPanel = defineAsyncComponent(
   () => import('../../../components/RevisionAssetsPanel.vue'),
@@ -103,7 +105,7 @@ function closeAssets() {
 }
 // Selection survives cursor appends, but cannot cross a closed or replaced version scope.
 watch(
-  () => [open.value, props.version?.id],
+  () => [open.value, props.version?.id, prototypeProject.value],
   () => {
     approvalRevision.value = undefined
     selected.value = []
@@ -115,12 +117,14 @@ watch(
   },
 )
 function select(id: string, checked: boolean) {
+  if (!prototypeProject.value) return
   selected.value = checked
     ? [...selected.value, id].slice(0, 2)
     : selected.value.filter((value) => value !== id)
 }
 function compare() {
-  if (!open.value || selected.value.length !== 2 || !props.version) return
+  if (!prototypeProject.value || !open.value || selected.value.length !== 2 || !props.version)
+    return
   window.open(
     applicationUrl(
       router,
@@ -135,7 +139,9 @@ function compare() {
   )
 }
 const columns = computed(() => [
-  { title: t('proto.compareSelect'), key: 'select', width: 48 },
+  ...(prototypeProject.value
+    ? [{ title: t('proto.compareSelect'), key: 'select', width: 48 }]
+    : []),
   { title: t('proto.revision'), dataIndex: 'id' },
   { title: t('common.actions'), key: 'actions', width: 280 },
 ])
@@ -162,14 +168,14 @@ const columns = computed(() => [
     @close="closeDrawer"
   >
     <revision-approval-panel
-      v-if="approvalRevision"
+      v-if="prototypeProject && approvalRevision"
       ref="approvalPanel"
       :project="project"
       :revision="approvalRevision"
       @close="finishApproval"
     />
     <revision-materials-panel
-      v-if="materialsRevision"
+      v-if="prototypeProject && materialsRevision"
       ref="materialsPanel"
       :revision="materialsRevision"
       :project="project"
@@ -177,7 +183,7 @@ const columns = computed(() => [
       @close="closeMaterials"
     />
     <revision-assets-panel
-      v-if="assetsRevision"
+      v-if="prototypeProject && assetsRevision"
       :revision="assetsRevision"
       :project-name="project?.name || assetsRevision.projectId"
       :allowed="open"
@@ -193,9 +199,11 @@ const columns = computed(() => [
     >
       <header class="history-context">
         <strong>{{ version?.versionName }}</strong>
-        <p class="muted">{{ t('proto.historyFixedContext') }}</p>
+        <p class="muted">
+          {{ t(prototypeProject ? 'proto.historyFixedContext' : 'proto.revisionHistoryHint') }}
+        </p>
       </header>
-      <div class="history-compare-bar">
+      <div v-if="prototypeProject" class="history-compare-bar">
         <span aria-live="polite">{{
           t('proto.compareSelectedCount', { count: selected.length })
         }}</span>
@@ -203,7 +211,7 @@ const columns = computed(() => [
           t('proto.compareRevisions')
         }}</a-button>
       </div>
-      <details class="history-help">
+      <details v-if="prototypeProject" class="history-help">
         <summary>{{ t('proto.feedbackHelp') }}</summary>
         <p class="muted">
           {{ t('proto.revisionHistoryHint') }} {{ t('proto.compareSelectionHint') }}
@@ -246,7 +254,7 @@ const columns = computed(() => [
                 @click="version && emit('preview', version, record.id)"
                 >{{ t('proto.preview') }}</permission-button
               >
-              <a-dropdown :trigger="['click']"
+              <a-dropdown v-if="prototypeProject" :trigger="['click']"
                 ><a-button @click="rememberResourceTrigger"
                   >{{ t('proto.pageResources') }} <down-outlined aria-hidden="true" /></a-button
                 ><template #overlay
@@ -270,11 +278,13 @@ const columns = computed(() => [
                 ></a-dropdown
               >
               <permission-button
+                v-if="prototypeProject"
                 :permission="p.version.query"
                 @click="version && emit('workItems', version, record)"
                 >{{ t('proto.workItems') }}</permission-button
               >
               <permission-button
+                v-if="prototypeProject"
                 :permission="p.version.query"
                 @click="openQuality(record, $event)"
                 >{{ t('proto.qualityCheck') }}</permission-button
@@ -294,7 +304,7 @@ const columns = computed(() => [
     </section>
   </a-drawer>
   <revision-quality-drawer
-    v-if="qualityRevision"
+    v-if="prototypeProject && qualityRevision"
     :revision="qualityRevision"
     :allowed="open"
     @close="closeQuality"

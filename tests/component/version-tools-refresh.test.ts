@@ -9,14 +9,19 @@ import ProjectDetail from '@/modules/protohub-manager-ui/views/project/detail/in
 import { projectTestPinia } from '../fixtures/project-session'
 import { ownerProjectAccess } from '../fixtures/project-access'
 import { useSession } from '@/app/stores/session'
+const { toolSetup } = vi.hoisted(() => ({ toolSetup: vi.fn() }))
 vi.mock('@/shared/api/client', () => ({
   request: { get: vi.fn(), post: vi.fn(), put: vi.fn(), remove: vi.fn() },
 }))
 vi.mock('@/shared/api/public-client', () => ({ publicRequest: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('@/app/modules/extensions', () => ({
+  contentType: () => undefined,
   extensions: {
     versionTools: [
       {
+        setup: () => {
+          toolSetup()
+        },
         props: ['project', 'version'],
         emits: ['changed'],
         template:
@@ -28,9 +33,11 @@ vi.mock('@/app/modules/extensions', () => ({
 const wrappers: VueWrapper[] = []
 let updated = false
 let dropAnchor = false
+let projectType: string | null | undefined
 beforeEach(() => {
   updated = false
   dropAnchor = false
+  projectType = undefined
   vi.resetAllMocks()
   const layoutStyle = window.getComputedStyle(document.createElement('div'))
   vi.stubGlobal('getComputedStyle', () => layoutStyle)
@@ -51,6 +58,7 @@ beforeEach(() => {
         ? {
             id: 'p1',
             name: 'Project',
+            projectType,
             createdBy: 'u1',
             createdAt: 1,
             updatedAt: 1,
@@ -162,4 +170,23 @@ it('does not move focus into a changed actor scope after an in-flight refresh', 
   await flushPromises()
   expect(document.activeElement).toBe(outside)
   outside.remove()
+})
+
+it.each([
+  ['prototype', true],
+  [undefined, true],
+  [null, true],
+  ['ui_design', false],
+  ['unavailable-module', false],
+] as const)('limits prototype tools to applicable project type %s', async (type, supported) => {
+  projectType = type
+  const { wrapper } = await render()
+  expect(wrapper.find('[data-version-tool]').exists()).toBe(supported)
+  expect(toolSetup).toHaveBeenCalledTimes(supported ? 1 : 0)
+  expect(wrapper.find(`button[aria-label="${protoLocales.zh.reviewGuests}"]`).exists()).toBe(
+    supported,
+  )
+  for (const label of [protoLocales.zh.preview, protoLocales.zh.revisionHistory])
+    expect(wrapper.find(`button[aria-label="${label}"]`).exists()).toBe(true)
+  expect(wrapper.find('.version-management').exists()).toBe(true)
 })
