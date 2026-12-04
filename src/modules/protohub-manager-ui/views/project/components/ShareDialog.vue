@@ -40,6 +40,7 @@ import ShareCopyDialog from './ShareCopyDialog.vue'
 import { usePermissions } from '@/shared/auth/provider'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
 import { contentType } from '@/app/modules/extensions'
+import { isPrototypeProjectType } from '@/app/modules/project-types'
 const ShareEditDialog = defineAsyncComponent(() => import('./ShareEditDialog.vue'))
 const ReviewPolicyDialog = defineAsyncComponent(() => import('./ReviewPolicyDialog.vue'))
 const ReviewInvitationsDialog = defineAsyncComponent(() => import('./ReviewInvitationsDialog.vue'))
@@ -52,6 +53,7 @@ const props = defineProps({
 const emit = defineEmits<{ close: [] }>()
 const { t, locale } = useI18n()
 const permissions = usePermissions()
+const prototypeProject = computed(() => isPrototypeProjectType(props.project?.projectType))
 const createOpen = ref(false)
 const createForm = ref<HTMLElement>()
 const createdResult = ref<HTMLElement>()
@@ -120,6 +122,7 @@ watch(
   () => [
     props.version?.id,
     props.project?.id,
+    prototypeProject.value,
     props.project?.capabilities?.manageShares,
     permissions.can(p.share.save),
   ],
@@ -553,13 +556,13 @@ function confirmAction(share: Share, action: LifecycleAction) {
                 <div @keydown="navigateMore(record.id, $event)">
                   <a-menu :id="`share-menu-${record.id}`" @click="moreTarget = undefined">
                     <a-menu-item
-                      v-if="permissions.can(p.share.query)"
+                      v-if="prototypeProject && permissions.can(p.share.query)"
                       key="invitations"
                       @click="invitationTarget = record"
                       >{{ t('proto.reviewInvitations') }}</a-menu-item
                     >
                     <a-menu-item
-                      v-if="!record.revoked && permissions.can(p.share.save)"
+                      v-if="prototypeProject && !record.revoked && permissions.can(p.share.save)"
                       key="review"
                       @click="reviewTarget = record"
                       >{{ t('proto.reviewSettings') }}</a-menu-item
@@ -628,6 +631,7 @@ function confirmAction(share: Share, action: LifecycleAction) {
   />
   <review-policy-dialog
     v-if="
+      prototypeProject &&
       reviewTarget &&
       version &&
       permissions.can(p.share.save) &&
@@ -639,7 +643,10 @@ function confirmAction(share: Share, action: LifecycleAction) {
   />
   <review-invitations-dialog
     v-if="
-      invitationTarget && permissions.can(p.share.query) && projectAllows(project, 'manageShares')
+      prototypeProject &&
+      invitationTarget &&
+      permissions.can(p.share.query) &&
+      projectAllows(project, 'manageShares')
     "
     :share="invitationTarget"
     :project="project"

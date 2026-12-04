@@ -31,6 +31,7 @@ import ShareDialog from '@/modules/protohub-manager-ui/views/project/components/
 import { projectListLocation } from '@/modules/protohub-manager-ui/utils/project-navigation'
 import { useSession } from '@/app/stores/session'
 import { extensions } from '@/app/modules/extensions'
+import { isPrototypeProjectType } from '@/app/modules/project-types'
 import type { Revision, Version } from '@/modules/protohub-manager-ui/types'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
 import ProjectMembersDialog from '@/modules/protohub-manager-ui/views/project/components/ProjectMembersDialog.vue'
@@ -120,11 +121,15 @@ const {
   preview,
   remove,
 } = useProjectDetail(() => !organizationProtected.value)
+const prototypeProject = computed(() =>
+  isPrototypeProjectType(resource.data.value.project?.projectType),
+)
 // Navigation must not retain an open management scope from the previous project.
 watch(
-  () => resource.data.value.project?.id,
+  () => [resource.data.value.project?.id, prototypeProject.value],
   () => {
     reviewGuestsOpen.value = false
+    copyRevision.value = undefined
     workItems.value = undefined
     deliveryRevision.value = undefined
   },
@@ -231,7 +236,7 @@ watch(
           }"
           >{{ t('proto.searchThisProject') }}</router-link
         ><permission-button
-          v-if="projectAllows(resource.data.value.project, 'manageShares')"
+          v-if="prototypeProject && projectAllows(resource.data.value.project, 'manageShares')"
           :permission="p.share.query"
           :aria-label="t('proto.reviewGuests')"
           @click="reviewGuestsOpen = true"
@@ -381,7 +386,7 @@ watch(
                 @click="historyVersion = record"
                 >{{ t('proto.revisionHistory') }}</permission-button
               >
-              <template v-if="resource.data.value.project">
+              <template v-if="prototypeProject && resource.data.value.project">
                 <span
                   v-for="(tool, index) in extensions.versionTools"
                   :key="index"
@@ -443,7 +448,7 @@ watch(
           </template>
         </data-table></div></load-state
     ><copy-inventory-drawer
-      v-if="copyRevision"
+      v-if="prototypeProject && copyRevision"
       :project="resource.data.value.project"
       :revision="copyRevision"
       @close="closeCopyInventory" /><upload-dialog
@@ -458,7 +463,7 @@ watch(
       :project="resource.data.value.project"
       @close="membersOpen = false"
       @changed="refresh" /><review-guests-drawer
-      v-if="reviewGuestsOpen"
+      v-if="prototypeProject && reviewGuestsOpen"
       :open="reviewGuestsOpen"
       :project="resource.data.value.project"
       @close="reviewGuestsOpen = false" /><revision-history-drawer
@@ -470,12 +475,12 @@ watch(
       @copy-inventory="openCopyInventory"
       @work-items="openWorkItems"
       @preview="preview" /><work-items-drawer
-      v-if="workItems"
+      v-if="prototypeProject && workItems"
       :project="resource.data.value.project"
       :version="workItems.version"
       :revision="workItems.revision"
       @close="closeWorkItems" /><page-delivery-drawer
-      v-if="deliveryRevision"
+      v-if="prototypeProject && deliveryRevision"
       :project="resource.data.value.project"
       :revision="deliveryRevision"
       @close="closePageDelivery"

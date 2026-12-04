@@ -6,6 +6,11 @@ export interface InstalledProjectType {
   available: boolean
 }
 
+/** Historical projects without a type retain their HTML prototype tools. */
+export function isPrototypeProjectType(value?: string | null) {
+  return (value || 'prototype') === 'prototype'
+}
+
 /** Creation exposes only types supported by both this build and the current server. */
 export function availableProjectTypes(installed: InstalledProjectType[]) {
   const registered = new Map([
