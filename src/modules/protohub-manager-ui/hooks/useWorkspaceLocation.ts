@@ -13,6 +13,7 @@ import { copyText } from '@/shared/utils/feedback'
 import { t } from '@/shared/i18n'
 import { searchTool } from '../utils/search'
 import { demoQuery, demoTarget } from '../utils/demo-script'
+import { runtimePageUrl } from '../utils/urls'
 
 /** Keep page navigation in the app route; runtime grants and credentials never enter copied links. */
 export function useWorkspaceLocation(context: Ref<WorkspaceContext>, pane?: WorkspacePane) {
@@ -146,7 +147,7 @@ export function useWorkspaceLocation(context: Ref<WorkspaceContext>, pane?: Work
       return
     }
     if (stableId && context.value.revisionId) {
-      void router.push({ path: route.path, query: query(stableId) })
+      return router.push({ path: route.path, query: query(stableId) })
     } else {
       // Legacy manifest pages remain usable, but cannot advertise a stable page link.
       legacySelection = page
@@ -154,13 +155,28 @@ export function useWorkspaceLocation(context: Ref<WorkspaceContext>, pane?: Work
       currentPage.value = path
       error.value = ''
       if (route.query[pageKey] !== undefined)
-        void router.replace({ path: route.path, query: query() })
+        return router.replace({ path: route.path, query: query() })
     }
+  }
+  async function observe(resourcePath: string) {
+    const original = context.value
+    const root = new URL(original.runtimeBaseUrl.replace(/\/$/, '') + '/', window.location.origin)
+    const matches = flattenPages(original.pages).filter(
+      (page) =>
+        selectablePage(page, original.runtimeBaseUrl) &&
+        new URL(runtimePageUrl(original.runtimeBaseUrl, page.path!)).pathname.slice(
+          root.pathname.length,
+        ) === resourcePath,
+    )
+    const page = matches.find((page) => page === selectedPage.value) || matches[0]
+    if (!page) return false
+    if (page !== selectedPage.value) await select(page.path!, page.pageId ?? undefined, page)
+    return context.value === original && selectedPage.value === page && !error.value
   }
   async function copyCurrentPage() {
     if (!canCopy.value) return false
     const href = router.resolve({ path: route.path, query: query(pageId.value) }).href
     return copyText(new URL(href, new URL(window.location.pathname, window.location.origin)).href)
   }
-  return { currentPage, selectedPage, pageId, error, canCopy, select, copyCurrentPage }
+  return { currentPage, selectedPage, pageId, error, canCopy, select, observe, copyCurrentPage }
 }

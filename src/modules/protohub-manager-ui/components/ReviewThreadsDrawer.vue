@@ -29,6 +29,7 @@ const props = defineProps<{
   page?: ReviewPage
   state: ReviewThreadsController
   identityLoading?: boolean
+  identityFailure?: string
   canAssociate?: boolean
   restoreAssociationFocus?: boolean
   externalBlocked?: boolean
@@ -268,6 +269,7 @@ function selectImage(event: Event) {
             type="warning"
             show-icon
             :message="
+              identityFailure ||
               t(
                 !state.policyEnabled.value
                   ? 'proto.feedbackDisabled'

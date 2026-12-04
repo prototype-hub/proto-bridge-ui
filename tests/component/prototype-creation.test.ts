@@ -133,7 +133,7 @@ it('does not attach a creation key to editing an existing project', async () => 
   })
 })
 
-it('keeps an upload key for manual retry and renews it when metadata, ZIP or dialog changes', async () => {
+it('preserves an unknown upload and renews its key for changes after a confirmed rejection', async () => {
   const { state, open } = await renderUpload()
   await state.submit()
   const first = creationKey(0)
@@ -142,13 +142,23 @@ it('keeps an upload key for manual retry and renews it when metadata, ZIP or dia
   expect(request.post).toHaveBeenCalledTimes(1)
   await state.submit()
   expect(creationKey(1)).toBe(first)
+  expect(state.outcomeUnknown.value).toBe(true)
+  const originalFile = state.file.value
+  state.choose(new File(['unconfirmed replacement'], 'prototype.zip'))
+  state.cancel()
+  expect(state.file.value).toBe(originalFile)
+  expect(open.value).toBe(true)
+  vi.mocked(request.post).mockRejectedValue(new ApiError('Upload rejected', 400))
+  await state.submit()
+  expect(creationKey(2)).toBe(first)
+  expect(state.outcomeUnknown.value).toBe(false)
   state.form.description = 'Changed notes'
   await state.submit()
-  const changed = creationKey(2)
+  const changed = creationKey(3)
   expect(changed).not.toBe(first)
   state.choose(new File(['different zip'], 'prototype.zip'))
   await state.submit()
-  const replaced = creationKey(3)
+  const replaced = creationKey(4)
   expect(replaced).not.toBe(changed)
   const previousFile = state.file.value!
   open.value = false
@@ -159,7 +169,7 @@ it('keeps an upload key for manual retry and renews it when metadata, ZIP or dia
   state.form.description = 'Changed notes'
   state.choose(previousFile)
   await state.submit()
-  expect(creationKey(4)).not.toBe(replaced)
+  expect(creationKey(5)).not.toBe(replaced)
 })
 
 it('starts a new key after a successful upload and invokes the usage refresh callback only on success', async () => {

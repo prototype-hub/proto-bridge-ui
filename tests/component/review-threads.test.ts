@@ -2131,3 +2131,36 @@ it('reuses a create key for an equivalent reselected element despite incoming pr
   expect(state.elementTarget.value).toBeUndefined()
   expect(state.selectedId.value).toBe('t1')
 })
+
+it('shows an identity origin failure without calling an unknown feedback policy disabled or allowing a write', async () => {
+  const { state, identity } = setup()
+  identity.value = undefined
+  await flushPromises()
+  state.text.value = 'Local draft retained for the visitor'
+  const wrapper = mount(ReviewThreadsDrawer, {
+    props: { open: true, page, state, identityFailure: protoLocales.zh.reviewOriginDenied },
+    global: { plugins: [i18n], stubs: { ADrawer: { template: '<div><slot /></div>' } } },
+  })
+  wrappers.push(wrapper)
+  expect(wrapper.text()).toContain(protoLocales.zh.reviewOriginDenied)
+  expect(wrapper.text()).not.toContain(protoLocales.zh.feedbackDisabled)
+  const submit = wrapper
+    .findAll('button')
+    .find((button) => button.text() === protoLocales.zh.feedbackSubmit)!
+  expect(submit.attributes('disabled')).toBeDefined()
+  expect(state.readable.value).toBe(false)
+  expect(state.writable.value).toBe(false)
+  await state.send()
+  expect(publicReviewThreadsApi.create).not.toHaveBeenCalled()
+  expect(state.text.value).toBe('Local draft retained for the visitor')
+})
+it('distinguishes a feedback origin failure from a disabled comments policy', async () => {
+  vi.mocked(publicReviewThreadsApi.query).mockRejectedValueOnce(
+    new ApiError('untrusted request headers', 403, 'PROTOTYPE_HUB_REVIEW_ORIGIN_DENIED'),
+  )
+  const { state } = setup()
+  await flushPromises()
+  expect(state.error.value).toBe(protoLocales.zh.reviewOriginDenied)
+  expect(state.error.value).not.toBe(protoLocales.zh.feedbackDisabled)
+  expect(state.error.value).not.toContain('headers')
+})

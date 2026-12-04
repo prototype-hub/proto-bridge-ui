@@ -28,6 +28,10 @@ export function useWorkspace(
   const location = useWorkspaceLocation(context, pane)
   const currentPage = location.currentPage
   const url = ref('')
+  const frameKey = ref(0)
+  let observedUrl: string | undefined,
+    locationChannel = '',
+    documentGeneration = 0
   const loading = ref(true)
   const error = ref('')
   const element = ref<InspectElement | null>(null)
@@ -140,24 +144,40 @@ export function useWorkspace(
     navVisible.value = !isNarrow.value
   }
   const toggleTitle = computed(() => t(navVisible.value ? 'proto.hidePages' : 'proto.showPages'))
-  function load() {
+  function resetDocumentTools() {
     reviewElements.reset()
     inspectTools.reset()
     clearTimeout(anchorTimer)
     anchorGeneration++
     anchorStatus.value = undefined
-    clearTimeout(timer)
     element.value = null
+  }
+  function load() {
+    resetDocumentTools()
+    clearTimeout(timer)
+    locationChannel = ''
     error.value = ''
     loading.value = true
     if (location.error.value) {
+      observedUrl = undefined
+      documentGeneration++
       url.value = ''
       loading.value = false
       error.value = location.error.value
       return
     }
     try {
-      url.value = runtimePageUrl(context.value.runtimeBaseUrl, currentPage.value)
+      const target = runtimePageUrl(context.value.runtimeBaseUrl, currentPage.value)
+      if (target === observedUrl) {
+        loading.value = false
+        initializeDocumentTools()
+        return
+      }
+      // Natural navigation leaves the iframe's src attribute unchanged; returning there needs a new frame.
+      if (url.value === target && observedUrl) frameKey.value++
+      documentGeneration++
+      observedUrl = undefined
+      url.value = target
       timer = setTimeout(() => {
         loading.value = false
         error.value = t('proto.runtimeError')
@@ -175,9 +195,7 @@ export function useWorkspace(
       '*',
     )
   }
-  function loaded() {
-    clearTimeout(timer)
-    loading.value = false
+  function initializeDocumentTools() {
     sendMode()
     inspectTools.documentLoaded()
     anchorChannel = secureId()
@@ -185,7 +203,30 @@ export function useWorkspace(
     anchorCommand('ready')
     reviewElements.documentLoaded()
   }
+  function loaded() {
+    clearTimeout(timer)
+    resetDocumentTools()
+    loading.value = false
+    documentGeneration++
+    locationChannel = secureId()
+    const root = new URL(
+      context.value.runtimeBaseUrl.replace(/\/$/, '') + '/',
+      window.location.origin,
+    )
+    frame.value?.contentWindow?.postMessage(
+      {
+        type: 'PROTOTYPE_PAGE_LOCATION_COMMAND',
+        channel: locationChannel,
+        prefixLength: root.pathname.length,
+      },
+      '*',
+    )
+    initializeDocumentTools()
+  }
   function failed() {
+    locationChannel = ''
+    observedUrl = undefined
+    documentGeneration++
     reviewElements.reset()
     inspectTools.reset()
     clearTimeout(timer)
@@ -194,6 +235,36 @@ export function useWorkspace(
   }
   // Opaque origin alone is not identity: accept messages only from this prototype frame tree.
   function receive(event: MessageEvent<unknown>) {
+    const value = event.data
+    if (
+      event.origin === 'null' &&
+      !!frame.value?.contentWindow &&
+      event.source === frame.value.contentWindow &&
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      Object.keys(value).length === 3 &&
+      'type' in value &&
+      value.type === 'PROTOTYPE_PAGE_LOCATION_EVENT' &&
+      'channel' in value &&
+      !!locationChannel &&
+      value.channel === locationChannel &&
+      'resourcePath' in value &&
+      typeof value.resourcePath === 'string' &&
+      value.resourcePath.length > 0 &&
+      value.resourcePath.length <= 4096
+    ) {
+      const generation = documentGeneration
+      locationChannel = ''
+      clearTimeout(timer)
+      observedUrl =
+        new URL(context.value.runtimeBaseUrl.replace(/\/$/, '') + '/', window.location.origin)
+          .href + value.resourcePath
+      void location.observe(value.resourcePath).then((accepted) => {
+        if (generation === documentGeneration && !accepted) load()
+      })
+      return
+    }
     reviewElements.receive(event)
     inspectTools.receive(event)
     // Geometry is root-only; recursive inspect messages retain their separate established policy.
@@ -242,6 +313,8 @@ export function useWorkspace(
   })
   // Reauthorization can replace a same-URL context; invalidate tools without inventing an iframe load.
   watch(context, () => {
+    locationChannel = ''
+    documentGeneration++
     reviewElements.clear()
     inspectTools.reset()
     if (mode.value === 'inspect' && !loading.value) inspectTools.ready()
@@ -285,6 +358,7 @@ export function useWorkspace(
     isNarrow,
     inspectorOpen,
     frame,
+    frameKey,
     currentPage,
     url,
     loading,

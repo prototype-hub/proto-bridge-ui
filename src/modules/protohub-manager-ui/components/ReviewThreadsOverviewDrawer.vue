@@ -20,6 +20,7 @@ const props = defineProps<{
   open: boolean
   state: ReviewThreadsOverviewController
   identityLoading?: boolean
+  identityFailure?: string
   blocked?: boolean
   guarded?: boolean
   currentThreadId?: string
@@ -90,6 +91,7 @@ watch([() => props.open, state.rows], () => {
             type="warning"
             show-icon
             :message="
+              identityFailure ||
               t(state.policyEnabled.value ? 'proto.overviewAuthenticate' : 'proto.feedbackDisabled')
             "
           />

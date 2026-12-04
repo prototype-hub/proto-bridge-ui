@@ -51,6 +51,7 @@ const {
   isNarrow,
   inspectorOpen,
   frame,
+  frameKey,
   currentPage,
   selectedPage,
   pageId,
@@ -67,7 +68,6 @@ const {
   loaded,
   failed,
 } = useWorkspace(toRef(props, 'context'), props.pane, props.compact)
-const frameKey = ref(0)
 // Retrying the same grant URL must replace the failed document, not only reset its loading state.
 function retry() {
   frameKey.value++

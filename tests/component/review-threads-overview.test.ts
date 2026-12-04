@@ -635,3 +635,17 @@ it('keeps public identity, loading and error states distinct from an empty queue
   expect(wrapper.text()).toContain('Unavailable')
   expect(wrapper.find('.overview-empty').exists()).toBe(false)
 })
+
+it('shows the identity origin failure in the public overview without claiming feedback is disabled', async () => {
+  const { state, identity } = setup()
+  identity.value = undefined
+  await flushPromises()
+  const wrapper = mount(ReviewThreadsOverviewDrawer, {
+    props: { open: true, state, identityFailure: protoLocales.zh.reviewOriginDenied },
+    global: { plugins: [i18n], stubs: { ADrawer: { template: '<div><slot /></div>' } } },
+  })
+  wrappers.push(wrapper)
+  expect(wrapper.text()).toContain(protoLocales.zh.reviewOriginDenied)
+  expect(wrapper.text()).not.toContain(protoLocales.zh.feedbackDisabled)
+  expect(state.readable.value).toBe(false)
+})

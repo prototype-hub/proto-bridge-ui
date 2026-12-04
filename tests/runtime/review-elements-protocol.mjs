@@ -26,6 +26,21 @@ const documents = {
   ),
   '/outside.html': pageHtml('<button id="outsideButton">Outside runtime base</button>', false),
 }
+documents['/navigation'] =
+  '<!doctype html><iframe id="root" sandbox="allow-scripts allow-forms" style="width:920px;height:740px" src="/api/prototype-hub/runtime/v1/test/index.html"></iframe><script>window.events=[];window.addEventListener("message",e=>{if(e.source===document.querySelector("iframe").contentWindow&&e.origin==="null")events.push(e.data)})</script>'
+documents['/api/prototype-hub/runtime/v1/test/index.html'] = pageHtml(
+  '<h1>Home</h1><a href="detail.html?private=not-returned#private">Open details</a><iframe id="childFrame" src="child.html"></iframe>',
+)
+documents['/api/prototype-hub/runtime/v1/test/detail.html?private=not-returned'] =
+  pageHtml('<h1>Details</h1>')
+documents['/api/prototype-hub/runtime/v1/test/child.html'] = pageHtml('<h1>Child</h1>')
+const publicPrefix =
+  '/api/prototype-hub/public/shares/share-token/private-access/revisions/r1/runtime/'
+documents['/public-navigation'] = documents['/navigation'].replace(
+  '/api/prototype-hub/runtime/v1/test/index.html',
+  publicPrefix + 'index.html',
+)
+documents[publicPrefix + 'index.html'] = pageHtml('<h1>Public home</h1>')
 for (let depth = 1; depth <= 5; depth++)
   documents[`/runtime/test/depth${depth}.html`] = pageHtml(
     `<button id="depthButton${depth}">Depth ${depth}</button>${depth < 5 ? `<iframe id="depthFrame${depth}" src="depth${depth + 1}.html"></iframe>` : ''}`,
@@ -463,4 +478,99 @@ test('idle element cleanup does not invalidate the independent existing F14 sele
     ),
     0,
   )
+})
+
+test('root location handshake follows natural navigation without disclosing capabilities or query/hash', async () => {
+  await page.goto(origin + '/navigation')
+  await root().getByRole('heading', { name: 'Home', exact: true }).waitFor()
+  const locationCommand = {
+    type: 'PROTOTYPE_PAGE_LOCATION_COMMAND',
+    channel: 'location_channel_0123456789',
+    prefixLength: '/api/prototype-hub/runtime/v1/test/'.length,
+  }
+  const send = async (command) =>
+    page.evaluate((value) => {
+      window.document.querySelector('#root').contentWindow.postMessage(value, '*')
+    }, command)
+  const result = async (channel) => {
+    await page.waitForFunction(
+      (value) =>
+        window.events.some(
+          (event) => event.type === 'PROTOTYPE_PAGE_LOCATION_EVENT' && event.channel === value,
+        ),
+      channel,
+    )
+    return page.evaluate(
+      (value) =>
+        window.events.find(
+          (event) => event.type === 'PROTOTYPE_PAGE_LOCATION_EVENT' && event.channel === value,
+        ),
+      channel,
+    )
+  }
+  await send(locationCommand)
+  assert.deepEqual(await result(locationCommand.channel), {
+    type: 'PROTOTYPE_PAGE_LOCATION_EVENT',
+    channel: locationCommand.channel,
+    resourcePath: 'index.html',
+  })
+  await page.evaluate(() => {
+    window.events = []
+  })
+  await send({ ...locationCommand, prefixLength: 1 })
+  await root()
+    .frameLocator('#childFrame')
+    .locator('h1')
+    .evaluate((_, command) => window.parent.postMessage(command, '*'), locationCommand)
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)),
+      ),
+  )
+  assert.equal(
+    await page.evaluate(
+      () => window.events.filter((event) => event.type === 'PROTOTYPE_PAGE_LOCATION_EVENT').length,
+    ),
+    0,
+  )
+  await root().getByRole('link', { name: 'Open details', exact: true }).click()
+  await root().getByRole('heading', { name: 'Details', exact: true }).waitFor()
+  const next = { ...locationCommand, channel: 'next_location_channel_0123456789' }
+  await send(next)
+  const detail = await result(next.channel)
+  assert.equal(detail.resourcePath, 'detail.html')
+  assert.doesNotMatch(JSON.stringify(detail), /private|runtime|not-returned/)
+  await page.locator('#root').evaluate((frame) => frame.replaceWith(frame.cloneNode()))
+  await root().getByRole('heading', { name: 'Home', exact: true }).waitFor()
+  const home = { ...locationCommand, channel: 'home_location_channel_0123456789' }
+  await send(home)
+  assert.equal((await result(home.channel)).resourcePath, 'index.html')
+})
+
+test('public location handshake excludes share and access capabilities from its response', async () => {
+  await page.goto(origin + '/public-navigation')
+  await root().getByRole('heading', { name: 'Public home', exact: true }).waitFor()
+  await page.evaluate((prefixLength) => {
+    window.document.querySelector('#root').contentWindow.postMessage(
+      {
+        type: 'PROTOTYPE_PAGE_LOCATION_COMMAND',
+        channel: 'public_location_channel_0123456789',
+        prefixLength,
+      },
+      '*',
+    )
+  }, publicPrefix.length)
+  await page.waitForFunction(() =>
+    window.events.some((event) => event.type === 'PROTOTYPE_PAGE_LOCATION_EVENT'),
+  )
+  const event = await page.evaluate(() =>
+    window.events.find((event) => event.type === 'PROTOTYPE_PAGE_LOCATION_EVENT'),
+  )
+  assert.deepEqual(event, {
+    type: 'PROTOTYPE_PAGE_LOCATION_EVENT',
+    channel: 'public_location_channel_0123456789',
+    resourcePath: 'index.html',
+  })
+  assert.doesNotMatch(JSON.stringify(event), /share-token|private-access|runtime/)
 })
