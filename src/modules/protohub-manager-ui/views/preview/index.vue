@@ -3,6 +3,7 @@ defineOptions({ name: 'PreviewView' })
 import LoadState from '@/shared/components/LoadState.vue'
 import {
   extensions,
+  contentType,
   type PreviewToolContext,
   type PreviewResourceTool,
 } from '@/app/modules/extensions'
@@ -55,6 +56,7 @@ import { useI18n } from 'vue-i18n'
 import PrototypeWorkspace from '@/modules/protohub-manager-ui/components/PrototypeWorkspace.vue'
 import { usePreview } from '@/modules/protohub-manager-ui/views/preview/hooks/usePreview'
 import { useReviewThreadLocation } from '@/modules/protohub-manager-ui/hooks/useReviewThreadLocation'
+const session = useSession()
 const studiesOpen = ref(false)
 const studyScope = shallowRef<StudyScope>()
 function revokeStudies() {
@@ -67,11 +69,14 @@ function revokeTokenPackages() {
   tokenPackagesOpen.value = false
   tokenPackageScope.value = undefined
 }
-const { data, project, revision, loading, error, expired, load } = usePreview(() => {
-  revokeTokenPackages()
-  revokeStudies()
-  revokeResourceTool()
-})
+const { data, content, project, revision, loading, error, expired, load } = usePreview(
+  () => {
+    revokeTokenPackages()
+    revokeStudies()
+    revokeResourceTool()
+  },
+  () => session.user?.id || '',
+)
 const RevisionAssetsPanel = defineAsyncComponent(
   () => import('../../components/RevisionAssetsPanel.vue'),
 )
@@ -235,7 +240,6 @@ async function closeMaterials() {
 const { t } = useI18n()
 const route = useRoute(),
   router = useRouter(),
-  session = useSession(),
   permissions = usePermissions()
 const feedbackOpen = ref(false),
   overviewOpen = ref(false),
@@ -684,7 +688,12 @@ function locateAnchor(anchor: ReviewAnchor) {
 }
 </script>
 <template>
-  <div class="fullscreen">
+  <component
+    :is="contentType(project?.projectType)!.memberViewer"
+    v-if="content && contentType(project?.projectType)"
+    :context="content"
+  />
+  <div v-else class="fullscreen">
     <a-alert
       v-if="demoLocation === null"
       type="error"

@@ -6,12 +6,14 @@ import { previewIdentity } from '@/modules/protohub-manager-ui/utils/preview-loc
 import { runtimePageUrl } from '@/modules/protohub-manager-ui/utils/urls'
 import { ApiError } from '@/shared/api/errors'
 import { t } from '@/shared/i18n'
+import { contentType, type MemberContentContext } from '@/app/modules/extensions'
 import type { WorkspaceContext, Project, Revision } from '@/modules/protohub-manager-ui/types'
 
 /** Exchange a member session only on entry or an explicit retry; expiry unmounts the untrusted frame. */
-export function usePreview(onMemberUnavailable?: () => void) {
+export function usePreview(onMemberUnavailable?: () => void, actorId: () => string = () => '') {
   const route = useRoute()
   const data = shallowRef<WorkspaceContext>()
+  const content = shallowRef<MemberContentContext>()
   const project = shallowRef<Project>()
   const revision = shallowRef<Revision>()
   const loading = ref(false)
@@ -26,6 +28,7 @@ export function usePreview(onMemberUnavailable?: () => void) {
     controller?.abort()
     clearTimeout(timer)
     data.value = undefined
+    content.value = undefined
     project.value = undefined
     revision.value = undefined
   }
@@ -36,6 +39,7 @@ export function usePreview(onMemberUnavailable?: () => void) {
     controller = request
     const locationPath = route.path
     const projectId = String(route.params.projectId)
+    const selectedActor = actorId()
     const versionId = String(route.params.versionId)
     const revisionId = previewIdentity(route.query.revisionId)
     const options = { signal: request.signal, silent: true }
@@ -73,14 +77,27 @@ export function usePreview(onMemberUnavailable?: () => void) {
         onMemberUnavailable?.()
         throw new Error(t('proto.projectUnavailable'))
       }
-      const [pages, session] = await Promise.all([
+      if ((selectedProject.projectType || 'prototype') !== 'prototype') {
+        if (!contentType(selectedProject.projectType))
+          throw new Error(t('proto.projectTypeUnavailable'))
+        project.value = selectedProject
+        revision.value = selectedRevision
+        if (actorId() !== selectedActor) return
+        content.value = {
+          project: selectedProject,
+          revision: selectedRevision,
+          actorId: selectedActor,
+        }
+        return
+      }
+      const [pages, previewSession] = await Promise.all([
         versionsApi.revisionPages(versionId, selectedRevision.id, options),
         versionsApi.revisionPreviewSession(versionId, selectedRevision.id, options),
       ])
       if (current !== generation || request.signal.aborted) return
-      if (!Number.isFinite(session.expiresAt) || session.expiresAt <= Date.now())
+      if (!Number.isFinite(previewSession.expiresAt) || previewSession.expiresAt <= Date.now())
         throw new Error(t('proto.previewExpired'))
-      runtimePageUrl(session.runtimeBaseUrl, selectedRevision.entryFile)
+      runtimePageUrl(previewSession.runtimeBaseUrl, selectedRevision.entryFile)
       project.value = selectedProject
       revision.value = selectedRevision
       data.value = {
@@ -88,7 +105,7 @@ export function usePreview(onMemberUnavailable?: () => void) {
         locationPath,
         title: selectedProject.name,
         versionName: selectedRevision.versionName,
-        runtimeBaseUrl: session.runtimeBaseUrl,
+        runtimeBaseUrl: previewSession.runtimeBaseUrl,
         entryFile: selectedRevision.entryFile,
         pages,
       }
@@ -98,7 +115,7 @@ export function usePreview(onMemberUnavailable?: () => void) {
         revision.value = undefined
         expired.value = true
         error.value = t('proto.previewExpired')
-      }, session.expiresAt - Date.now())
+      }, previewSession.expiresAt - Date.now())
     } catch (cause) {
       if (
         current !== generation ||
@@ -109,6 +126,7 @@ export function usePreview(onMemberUnavailable?: () => void) {
       if (cause instanceof ApiError && [401, 403, 404].includes(cause.status))
         onMemberUnavailable?.()
       data.value = undefined
+      content.value = undefined
       error.value = cause instanceof Error ? cause.message : t('common.unknown')
     } finally {
       if (current === generation) loading.value = false
@@ -123,12 +141,16 @@ export function usePreview(onMemberUnavailable?: () => void) {
     () => {
       const scope = JSON.stringify([route.params.projectId, route.params.versionId])
       // Canonicalizing an already-authorized revision must not exchange a second runtime grant.
-      if (scope === loadedScope && data.value?.revisionId === route.query.revisionId) return
+      if (
+        scope === loadedScope &&
+        (data.value?.revisionId || content.value?.revision.id) === route.query.revisionId
+      )
+        return
       loadedScope = scope
       void load()
     },
     { immediate: true, flush: 'sync' },
   )
   onScopeDispose(clear)
-  return { data, project, revision, loading, error, expired, load }
+  return { data, content, project, revision, loading, error, expired, load }
 }

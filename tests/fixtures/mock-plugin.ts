@@ -1323,7 +1323,11 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
       value.claimRequired = false
       send(res, 200, value)
     }
-  } else if (path === '/prototype-hub/projects/_query' && method === 'POST')
+  } else if (path === '/prototype-hub/projects/_types' && method === 'GET')
+    send(res, 200, [
+      { value: 'prototype', labelKey: 'proto.projectTypePrototype', available: true },
+    ])
+  else if (path === '/prototype-hub/projects/_query' && method === 'POST')
     send(
       res,
       200,

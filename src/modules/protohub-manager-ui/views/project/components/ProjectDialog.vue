@@ -1,7 +1,18 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, reactive, watch, type PropType } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, watch, type PropType } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
-import { FormItem as AFormItem, Input as AInput, Textarea as ATextarea } from 'ant-design-vue'
+import {
+  Alert as AAlert,
+  Button as AButton,
+  FormItem as AFormItem,
+  Input as AInput,
+  Select as ASelect,
+  Textarea as ATextarea,
+} from 'ant-design-vue'
+import { projectsApi } from '@/modules/protohub-manager-ui/api'
+import { useResource } from '@/shared/composables/useResource'
+import { availableProjectTypes } from '@/app/modules/project-types'
+import { contentType } from '@/app/modules/extensions'
 import { useI18n } from 'vue-i18n'
 import type { ProjectInput } from '@/modules/protohub-manager-ui/types'
 import FormModal from '@/shared/components/FormModal.vue'
@@ -12,10 +23,27 @@ const props = defineProps({
   form: { type: Object as PropType<ProjectInput>, required: true },
   busy: { type: Boolean, default: false },
   error: { type: String, default: '' },
+  editing: { type: Boolean, default: false },
 })
 const emit = defineEmits<{ close: []; save: [input: ProjectInput] }>()
 const { t } = useI18n()
 const localForm = reactive<ProjectInput>({ name: '', description: '', cover: '' })
+const types = useResource(
+  async (signal) => availableProjectTypes(await projectsApi.types({ signal, silent: true })),
+  [],
+)
+const typeOptions = computed(() =>
+  types.data.value.map((type) => ({ value: type.value, label: t(type.labelKey) })),
+)
+const typeLabel = computed(() => {
+  const value = localForm.projectType || 'prototype'
+  const provider = contentType(value)
+  return provider
+    ? t(provider.labelKey)
+    : value === 'prototype'
+      ? t('proto.projectTypePrototype')
+      : value
+})
 let baseline = ''
 function canClose() {
   return (
@@ -28,9 +56,15 @@ function close() {
   if (!props.busy && canClose()) emit('close')
 }
 function submit() {
+  if (!props.editing && !typeOptions.value.some((option) => option.value === localForm.projectType))
+    return
   const cover =
     localForm.cover === props.form.cover ? props.form.cover : localForm.cover?.trim() || ''
-  emit('save', { ...localForm, cover })
+  emit('save', {
+    ...localForm,
+    projectType: props.editing ? props.form.projectType || 'prototype' : localForm.projectType,
+    cover,
+  })
 }
 function validateCover(_rule: unknown, value: string | undefined) {
   return value === props.form.cover || !value?.trim() || safeProjectCover(value.trim())
@@ -51,10 +85,16 @@ watch(
   () => props.open,
   (open) => {
     if (open) {
-      Object.assign(localForm, { name: '', description: '', cover: '' }, props.form)
+      Object.assign(
+        localForm,
+        { name: '', description: '', cover: '', projectType: undefined },
+        props.form,
+      )
+      if (props.editing) localForm.projectType ||= 'prototype'
       baseline = JSON.stringify(localForm)
+      if (!props.editing) void types.load()
     } else {
-      Object.assign(localForm, { name: '', description: '', cover: '' })
+      Object.assign(localForm, { name: '', description: '', cover: '', projectType: undefined })
       baseline = ''
     }
   },
@@ -72,6 +112,25 @@ watch(
     form-name="project-editor"
     @cancel="close"
     @submit="submit"
+    ><a-form-item
+      name="projectType"
+      :label="t('proto.projectType')"
+      :rules="[{ required: true, message: t('common.required') }]"
+    >
+      <a-input v-if="editing" :value="typeLabel" disabled />
+      <a-select
+        v-else
+        v-model:value="localForm.projectType"
+        :options="typeOptions"
+        :loading="types.loading.value"
+        :disabled="types.loading.value || busy"
+        :placeholder="t('proto.projectTypeChoose')"
+      />
+      <a-alert v-if="!editing && types.error.value" type="error" :message="types.error.value">
+        <template #action
+          ><a-button size="small" @click="types.load">{{ t('common.retry') }}</a-button></template
+        >
+      </a-alert> </a-form-item
     ><a-form-item
       name="name"
       :label="t('common.name')"

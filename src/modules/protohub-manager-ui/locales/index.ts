@@ -18,6 +18,12 @@ import { reviewAssociationLocales } from './review-associations'
 import { inspectToolLocales } from './inspect-tools'
 export const protoLocales = {
   zh: {
+    projectType: '项目类型',
+    projectTypePrototype: '原型项目',
+    projectTypeChoose: '选择项目类型',
+    projectTypeUnavailable: '此项目类型暂不可用，请检查服务端与前端模块装配',
+    allowDownload: '允许下载切图',
+    allowDownloadHint: '访客可导出此设计稿的图层和画板。关闭后仍可查看设计稿。',
     ...usabilityStudyLocales.zh,
     ...designTokenPackageLocales.zh,
     ...codeMappingLocales.zh,
@@ -859,6 +865,14 @@ export const protoLocales = {
     className: '类名',
   },
   en: {
+    projectType: 'Project type',
+    projectTypePrototype: 'Prototype project',
+    projectTypeChoose: 'Select a project type',
+    projectTypeUnavailable:
+      'This project type is unavailable. Check the server and frontend modules.',
+    allowDownload: 'Allow asset exports',
+    allowDownloadHint:
+      'Visitors can export layers and frames. Turning this off keeps viewing available.',
     ...usabilityStudyLocales.en,
     ...designTokenPackageLocales.en,
     ...codeMappingLocales.en,

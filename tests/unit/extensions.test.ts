@@ -14,6 +14,7 @@ it('keeps the basic edition registry empty without locally assembled modules', (
     previewResourceTools: [],
     previewTools: [],
     publicShareTools: [],
+    projectTypes: [],
   })
 })
 

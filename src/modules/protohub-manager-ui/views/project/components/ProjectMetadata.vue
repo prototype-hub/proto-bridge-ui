@@ -2,14 +2,25 @@
 import { Tag as ATag } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import type { Project } from '@/modules/protohub-manager-ui/types'
+import { contentType } from '@/app/modules/extensions'
 defineProps<{ project: Project }>()
 const { t } = useI18n()
 </script>
 <template>
   <div
-    v-if="project.groupName || project.tags?.length || project.archivedTime != null"
+    v-if="
+      project.groupName ||
+      project.tags?.length ||
+      project.archivedTime != null ||
+      (project.projectType && project.projectType !== 'prototype')
+    "
     class="project-metadata"
   >
+    <a-tag v-if="project.projectType && project.projectType !== 'prototype'">{{
+      contentType(project.projectType)
+        ? t(contentType(project.projectType)!.labelKey)
+        : project.projectType
+    }}</a-tag>
     <span
       v-if="project.groupName"
       class="project-group"

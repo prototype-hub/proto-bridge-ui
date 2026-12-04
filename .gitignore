@@ -27,3 +27,6 @@ docs/*
 !docs/public/
 !docs/OPEN_SOURCE_REVIEW.md
 !docs/ASSET_PROVENANCE.md
+
+# Private build-time design module; never publish its source or a gitlink.
+/src/extensions/prototype-design-manager-ui/

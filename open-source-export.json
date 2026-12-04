@@ -33,7 +33,7 @@
     "docs/ASSET_PROVENANCE.md"
   ],
   "directories": ["src", "public", "tests", "tools", "third-party", "docs/public"],
-  "exclude": ["**/.DS_Store", "**/__pycache__/**"],
+  "exclude": ["**/.DS_Store", "**/__pycache__/**", "src/extensions/prototype-design-manager-ui/**"],
   "sourceExtensions": [
     ".java",
     ".xml",

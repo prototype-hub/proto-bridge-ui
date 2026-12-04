@@ -26,6 +26,7 @@ import {
   Menu as AMenu,
   MenuItem as AMenuItem,
   Empty as AEmpty,
+  Switch as ASwitch,
 } from 'ant-design-vue'
 import { DownOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
@@ -38,6 +39,7 @@ import TextEllipsis from '@/shared/components/TextEllipsis.vue'
 import ShareCopyDialog from './ShareCopyDialog.vue'
 import { usePermissions } from '@/shared/auth/provider'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
+import { contentType } from '@/app/modules/extensions'
 const ShareEditDialog = defineAsyncComponent(() => import('./ShareEditDialog.vue'))
 const ReviewPolicyDialog = defineAsyncComponent(() => import('./ReviewPolicyDialog.vue'))
 const ReviewInvitationsDialog = defineAsyncComponent(() => import('./ReviewInvitationsDialog.vue'))
@@ -83,6 +85,7 @@ const {
   description,
   password,
   expires,
+  allowDownload,
   create,
   remove,
   url,
@@ -91,7 +94,13 @@ const {
   shareCopy,
 } = useShares(toRef(props, 'version'), toRef(props, 'project'))
 const draft = computed(() =>
-  JSON.stringify([description.value, password.value, expires.value?.valueOf(), revisionMode.value]),
+  JSON.stringify([
+    description.value,
+    password.value,
+    expires.value?.valueOf(),
+    revisionMode.value,
+    allowDownload.value,
+  ]),
 )
 const date = (value: number) =>
   new Intl.DateTimeFormat(locale.value === 'zh' ? 'zh-CN' : 'en', {
@@ -370,6 +379,17 @@ function confirmAction(share: Share, action: LifecycleAction) {
         </div>
         <div class="share-access-fields">
           <h3>{{ t('proto.shareAccessTitle') }}</h3>
+          <a-form-item
+            v-if="contentType(project?.projectType)?.supportsDownload"
+            :label="t('proto.allowDownload')"
+          >
+            <a-switch
+              v-model:checked="allowDownload"
+              :aria-label="t('proto.allowDownload')"
+              :disabled="task.busy.value || creationUnknown"
+            />
+            <p class="share-field-help">{{ t('proto.allowDownloadHint') }}</p>
+          </a-form-item>
           <a-form-item class="share-password" name="password" :label="t('proto.password')">
             <a-input-password
               v-model:value="password"
@@ -583,6 +603,7 @@ function confirmAction(share: Share, action: LifecycleAction) {
   </a-modal>
   <share-edit-dialog
     v-if="editTarget && permissions.can(p.share.save) && projectAllows(project, 'manageShares')"
+    :download-option="contentType(project?.projectType)?.supportsDownload"
     :share="editTarget"
     :version="version"
     :busy="task.busy.value || resource.loading.value"

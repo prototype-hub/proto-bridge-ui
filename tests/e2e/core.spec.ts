@@ -1,3 +1,4 @@
+import { select } from './system-helpers'
 import { test, expect, type Page } from '@playwright/test'
 import { protoLocales } from '../../src/modules/protohub-manager-ui/locales'
 async function login(page: Page, user = 'admin') {
@@ -90,6 +91,7 @@ test('project create edit and delete', async ({ page }) => {
   await login(page)
   await page.getByRole('button', { name: '新建项目' }).click()
   const modal = page.getByRole('dialog')
+  await select(page, '项目类型', '原型项目')
   await modal.getByLabel('名称', { exact: true }).fill('Migrated project')
   await modal.getByLabel('描述', { exact: true }).fill('Long project description')
   await modal.getByRole('button', { name: '保存' }).click()

@@ -179,6 +179,11 @@ liveTest(
     await test.step('create a project and upload a multi-page ZIP through the UI', async () => {
       await page.getByRole('button', { name: '新建项目', exact: true }).click()
       const editor = page.getByRole('dialog')
+      await editor.locator('.ant-select-selector').click()
+      await page
+        .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')
+        .filter({ hasText: '原型项目' })
+        .click()
       await editor.getByLabel('名称', { exact: true }).fill(name)
       const creating = page.waitForResponse(
         (response) =>

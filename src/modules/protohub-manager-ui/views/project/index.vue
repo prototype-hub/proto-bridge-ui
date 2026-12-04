@@ -54,6 +54,7 @@ const {
   refresh,
   task,
   open,
+  editId,
   form,
   search,
   submitSearch,
@@ -279,6 +280,7 @@ watch(
       :disabled="organizationProtected"
       @change="(current, size) => !organizationProtected && page(current, size)" />
     <project-dialog
+      :editing="!!editId"
       :open="open"
       :form="form"
       :busy="task.busy.value"

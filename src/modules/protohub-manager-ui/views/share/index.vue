@@ -39,6 +39,7 @@ import LoadState from '@/shared/components/LoadState.vue'
 import { workspaceToolPages, useWorkspaceToolNavigation } from '@/app/modules/workspace-tools'
 import {
   extensions,
+  contentType,
   type ReviewThreadToolContext,
   type PublicShareToolContext,
 } from '@/app/modules/extensions'
@@ -394,8 +395,13 @@ watch(
       :loading="resource.loading.value || !invitation.ready.value"
       :error="resource.error.value || invitation.error.value"
       @retry="invitation.ready.value ? resource.load() : invitation.clean()"
-      ><prototype-workspace
-        v-if="invitation.ready.value && resource.data.value.context"
+      ><component
+        :is="contentType(share?.projectType)!.publicViewer"
+        v-if="invitation.ready.value && resource.data.value.content"
+        :context="resource.data.value.content"
+      />
+      <prototype-workspace
+        v-else-if="invitation.ready.value && resource.data.value.context"
         ref="workspace"
         class="share-workspace"
         :context="resource.data.value.context"
