@@ -11,6 +11,7 @@ import {
 } from '@/modules/protohub-manager-ui/utils/folder-archive'
 import { t } from '@/shared/i18n'
 import { ApiError } from '@/shared/api/errors'
+import { contentType } from '@/app/modules/extensions'
 import type { UploadContext } from '@/modules/protohub-manager-ui/types'
 import {
   emptySource,
@@ -60,6 +61,7 @@ export function useUpload(
     () => context.value.projectId,
     () => context.value.version?.id,
     () => context.value.version?.currentRevisionId,
+    () => context.value.projectType,
   ] as const
   // A parent may switch targets without closing; discard work owned by the previous target.
   watch(
@@ -98,8 +100,14 @@ export function useUpload(
   function choose(selected: File) {
     if (task.busy.value || outcomeUnknown.value || !open.value || disposed) return
     clearSelection()
-    if (!validZip(selected)) {
-      task.error.value = t('proto.zipInvalid')
+    const type = context.value.projectType || 'prototype'
+    const policy = contentType(type)?.importFile
+    if (type === 'prototype' ? !validZip(selected) : !policy?.validate(selected)) {
+      task.error.value = t(
+        type === 'prototype'
+          ? 'proto.zipInvalid'
+          : policy?.errorKey || 'proto.projectTypeUnavailable',
+      )
       return
     }
     file.value = selected
@@ -107,6 +115,7 @@ export function useUpload(
 
   /** Selecting a directory only prepares a ZIP. Saving remains an explicit create/update action. */
   async function chooseFolder(selected: readonly File[]) {
+    if ((context.value.projectType || 'prototype') !== 'prototype') return
     // An empty FileList is the picker cancel event, not a request to clear a valid selection.
     if (selected.length === 0 || task.busy.value || outcomeUnknown.value || !open.value || disposed)
       return
@@ -163,7 +172,9 @@ export function useUpload(
       return
     }
     if (!file.value) {
-      task.error.value = t('proto.zipInvalid')
+      task.error.value = t(
+        contentType(context.value.projectType)?.importFile.errorKey || 'proto.zipInvalid',
+      )
       return
     }
     if (context.value.version?.migrationRequired) {

@@ -112,7 +112,11 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
       version?.migrationRequired
     )
       return
-    uploadContext.value = { projectId: id.value, version }
+    uploadContext.value = {
+      projectId: id.value,
+      version,
+      projectType: resource.data.value.project?.projectType,
+    }
     uploadOpen.value = true
   }
   function preview(version: Version, revisionId?: string) {

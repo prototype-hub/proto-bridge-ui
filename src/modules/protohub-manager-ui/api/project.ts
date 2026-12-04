@@ -1,5 +1,6 @@
 import { request } from '@/shared/api/client'
 import type { PageResult, RequestOptions } from '@/shared/api/types'
+import type { InstalledProjectType } from '@/app/modules/project-types'
 import type {
   PrototypeListQuery,
   Project,
@@ -14,6 +15,14 @@ import type {
 } from '../types'
 const segment = encodeURIComponent
 export const projectsApi = {
+  types: async (options?: RequestOptions) =>
+    (
+      await request.get<InstalledProjectType[]>(
+        '/prototype-hub/projects/_types',
+        undefined,
+        options,
+      )
+    ).result,
   deleted: async (query: PrototypeListQuery, options?: RequestOptions) =>
     (
       await request.post<PageResult<Project>>(

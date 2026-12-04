@@ -97,6 +97,7 @@ export function useProjects(
     task.error.value = ''
     editId.value = project?.id || ''
     form.value = {
+      projectType: project ? project.projectType || 'prototype' : undefined,
       name: project?.name || '',
       description: project?.description || '',
       cover: project?.cover || '',
@@ -128,7 +129,12 @@ export function useProjects(
           ? projectsApi.update(editId.value, input)
           : projectsApi.create(input, {
               headers: {
-                'Idempotency-Key': intent.key([input.name, input.description, input.cover]),
+                'Idempotency-Key': intent.key([
+                  input.name,
+                  input.description,
+                  input.cover,
+                  input.projectType || 'prototype',
+                ]),
               },
             }))
         if (submitted !== generation || !actor.current()) return

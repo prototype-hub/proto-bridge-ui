@@ -98,6 +98,19 @@ class SourceExportTest(unittest.TestCase):
             exporter['export'](self.root, output, self.rules)
         self.assertEqual(content, (output / 'src/brand.png').read_bytes())
 
+    def test_private_design_extension_is_excluded_from_source_export(self):
+        repository = Path(__file__).resolve().parent.parent
+        actual = json.loads((repository / 'open-source-export.json').read_text())
+        self.rules['exclude'] = actual['exclude']
+        private = self.root / 'src/extensions/prototype-design-manager-ui'
+        private.mkdir(parents=True)
+        (private / 'implementation.ts').write_text('private implementation\n')
+        output = self.base / 'public-export'
+        with contextlib.redirect_stdout(io.StringIO()):
+            exporter['export'](self.root, output, self.rules)
+        self.assertTrue((output / 'src/a.py').is_file())
+        self.assertFalse((output / 'src/extensions/prototype-design-manager-ui').exists())
+
     def test_rejects_forged_reviewed_png_even_with_matching_hash(self):
         self.reviewed_png(b'not-a-png')
         with self.assertRaisesRegex(ValueError, 'PNG signature'):

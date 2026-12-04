@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, toRef, watch, type PropType } from 'vue'
+import { computed, ref, toRef, watch, type PropType } from 'vue'
+import { contentType } from '@/app/modules/extensions'
 import {
   Modal as AModal,
   Form as AForm,
@@ -24,6 +25,9 @@ const props = defineProps({
 })
 const emit = defineEmits<{ close: []; uploaded: [] }>()
 const { t } = useI18n()
+const isPrototype = computed(() => (props.context.projectType || 'prototype') === 'prototype')
+const filePolicy = computed(() => contentType(props.context.projectType)?.importFile)
+const unavailable = computed(() => !isPrototype.value && !filePolicy.value)
 const {
   task,
   form,
@@ -92,6 +96,7 @@ const beforeUpload = (selected: File) => {
         })
       }}
     </p>
+    <a-alert v-if="unavailable" type="error" :message="t('proto.projectTypeUnavailable')" />
     <a-alert
       v-if="outcomeUnknown"
       role="alert"
@@ -128,7 +133,11 @@ const beforeUpload = (selected: File) => {
           autocomplete="off"
         />
       </a-form-item>
-      <fieldset class="import-method" :disabled="task.busy.value || outcomeUnknown">
+      <fieldset
+        v-if="isPrototype"
+        class="import-method"
+        :disabled="task.busy.value || outcomeUnknown"
+      >
         <legend>{{ t('proto.importMode') }}</legend>
         <div class="import-method-options">
           <label
@@ -143,19 +152,19 @@ const beforeUpload = (selected: File) => {
           >
         </div>
       </fieldset>
-      <div v-if="importMode === 'zip'" class="import-picker">
+      <div v-if="importMode === 'zip' && !unavailable" class="import-picker">
         <a-upload-dragger
-          accept=".zip,application/zip"
+          :accept="filePolicy?.accept || '.zip,application/zip'"
           :show-upload-list="false"
           :before-upload="beforeUpload"
           :disabled="task.busy.value || outcomeUnknown"
         >
           <p class="import-upload-icon"><inbox-outlined aria-hidden="true" /></p>
-          <p>{{ t('proto.importSelect') }}</p>
-          <p class="muted">{{ t('proto.zipHint') }}</p>
+          <p>{{ t(filePolicy?.selectKey || 'proto.importSelect') }}</p>
+          <p class="muted">{{ t(filePolicy?.hintKey || 'proto.zipHint') }}</p>
         </a-upload-dragger>
       </div>
-      <div v-else class="import-folder-picker">
+      <div v-else-if="!unavailable" class="import-folder-picker">
         <a-button
           :disabled="task.busy.value || outcomeUnknown || !folderSupported"
           @click="selectFolder"
@@ -210,7 +219,7 @@ const beforeUpload = (selected: File) => {
         />
         <p class="muted">{{ t('proto.materialSourceDeclared') }}</p>
       </details>
-      <details class="import-details import-help">
+      <details v-if="isPrototype" class="import-details import-help">
         <summary>{{ t('proto.importGuide') }}</summary>
         <p class="muted">
           {{
@@ -236,7 +245,7 @@ const beforeUpload = (selected: File) => {
           html-type="submit"
           form="prototype-import-form"
           :loading="task.busy.value"
-          :disabled="!file || task.busy.value"
+          :disabled="!file || task.busy.value || unavailable"
           >{{
             t(
               outcomeUnknown

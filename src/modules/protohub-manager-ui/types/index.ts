@@ -29,6 +29,7 @@ export interface ProjectFavoriteInput {
 }
 
 export interface Project {
+  projectType?: string
   groupName: string
   tags: string[]
   archivedTime: number | null
@@ -74,6 +75,7 @@ export interface OwnershipMigration {
   unchanged: number
 }
 export interface ProjectInput {
+  projectType?: string
   name: string
   description?: string
   cover?: string
@@ -222,6 +224,7 @@ export interface PrototypePage {
 export type ShareRevisionMode = 'fixed' | 'latest'
 export type SharePasswordAction = 'keep' | 'replace' | 'remove'
 export interface ShareInput {
+  allowDownload?: boolean
   description?: string | null
   password?: string
   expiresAt?: number | null
@@ -234,6 +237,7 @@ export interface ShareUpdate extends ShareInput {
   passwordAction: SharePasswordAction
 }
 export interface Share {
+  allowDownload?: boolean
   revisionMode: ShareRevisionMode
   revisionId: string | null
   revoked: boolean
@@ -250,6 +254,8 @@ export interface Share {
   sharePath: string
 }
 export interface PublicShare {
+  projectType?: string
+  allowDownload?: boolean
   visitTicket?: string | null
   reviewEnabled?: boolean
   reviewAvailable?: boolean
@@ -401,6 +407,7 @@ export interface WorkspaceContext {
   pages: PrototypePage[]
 }
 export interface UploadContext {
+  projectType?: string
   projectId: string
   version?: Version
 }

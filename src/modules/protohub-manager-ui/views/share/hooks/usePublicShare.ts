@@ -7,6 +7,7 @@ import { ApiError } from '@/shared/api/errors'
 import { previewIdentity } from '@/modules/protohub-manager-ui/utils/preview-location'
 import { entryFromUrls } from '@/modules/protohub-manager-ui/utils/urls'
 import { t } from '@/shared/i18n'
+import { contentType, type PublicContentContext } from '@/app/modules/extensions'
 import type { PublicShare, WorkspaceContext } from '@/modules/protohub-manager-ui/types'
 export function usePublicShare() {
   const route = useRoute()
@@ -15,13 +16,14 @@ export function usePublicShare() {
   const task = useTask()
   let generation = 0
   let verification: AbortController | undefined
-  const resource = useResource<{ share?: PublicShare; context?: WorkspaceContext }>(
-    async (signal) => {
-      resource.data.value = {}
-      return prepare(await publicApi.get(token.value, { signal }), signal)
-    },
-    {},
-  )
+  const resource = useResource<{
+    share?: PublicShare
+    context?: WorkspaceContext
+    content?: PublicContentContext
+  }>(async (signal) => {
+    resource.data.value = {}
+    return prepare(await publicApi.get(token.value, { signal }), signal)
+  }, {})
   async function prepare(share: PublicShare, signal?: AbortSignal) {
     if (signal?.aborted) throw new Error(t('proto.unavailable'))
     if (share.token !== token.value) throw new Error(t('proto.unavailable'))
@@ -33,6 +35,10 @@ export function usePublicShare() {
     if (!share.accessKey) {
       if (!share.passwordRequired) throw new Error(t('proto.unavailable'))
       return { share }
+    }
+    if ((share.projectType || 'prototype') !== 'prototype') {
+      if (!contentType(share.projectType)) throw new Error(t('proto.projectTypeUnavailable'))
+      return { share, content: { share: { ...share, accessKey: share.accessKey } } }
     }
     if (
       !share.runtimeBaseUrl ||
@@ -92,7 +98,8 @@ export function usePublicShare() {
     () => {
       if (
         resource.data.value.share?.token === token.value &&
-        resource.data.value.context?.revisionId === route.query?.revisionId
+        (resource.data.value.context?.revisionId ||
+          resource.data.value.content?.share.revisionId) === route.query?.revisionId
       )
         return
       generation++

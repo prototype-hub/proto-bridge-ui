@@ -1,7 +1,37 @@
 import type { MenuEntryRegistry } from '@/shared/router/menu-entry'
 import type { Component } from 'vue'
 import type { ReviewGrant } from '@/modules/protohub-manager-ui/api/review'
-import type { PublicShare, ReviewContext, ReviewThread } from '@/modules/protohub-manager-ui/types'
+import type {
+  Project,
+  PublicShare,
+  Revision,
+  ReviewContext,
+  ReviewThread,
+} from '@/modules/protohub-manager-ui/types'
+
+/** Content modules receive authorized identities, never prototype runtime URLs. */
+export interface MemberContentContext {
+  project: Project
+  revision: Revision
+  actorId: string
+}
+export interface PublicContentContext {
+  share: PublicShare & { accessKey: string }
+}
+export interface ProjectContentType {
+  value: string
+  labelKey: string
+  memberViewer: Component
+  publicViewer: Component
+  importFile: {
+    accept: string
+    hintKey: string
+    selectKey?: string
+    errorKey: string
+    validate: (file: File) => boolean
+  }
+  supportsDownload?: boolean
+}
 
 /** Trusted shell scope for optional tools; never passed into the prototype iframe. */
 export interface ReviewThreadToolContext {
@@ -68,6 +98,7 @@ export interface PreviewResourceTool {
 
 /** Local build-time modules use the existing menu and locale boundaries; no runtime code is fetched. */
 export interface ApplicationExtension extends Partial<MenuEntryRegistry> {
+  projectTypes?: ProjectContentType[]
   locales?: { zh: Record<string, unknown>; en: Record<string, unknown> }
   /** Optional tools receive the current project and version; the basic build has no tools. */
   versionTools?: Component[]
@@ -94,6 +125,7 @@ export function mergeExtensions(modules: Record<string, { default: ApplicationEx
   const previewResourceTools: PreviewResourceTool[] = []
   const previewTools: Component[] = []
   const publicShareTools: Component[] = []
+  const projectTypes: ProjectContentType[] = []
   for (const key of Object.keys(modules).sort()) {
     const extension = modules[key]!.default
     Object.assign(registry.componentMap, extension.componentMap)
@@ -106,6 +138,7 @@ export function mergeExtensions(modules: Record<string, { default: ApplicationEx
     previewResourceTools.push(...(extension.previewResourceTools || []))
     previewTools.push(...(extension.previewTools || []))
     publicShareTools.push(...(extension.publicShareTools || []))
+    projectTypes.push(...(extension.projectTypes || []))
     for (const language of ['zh', 'en'] as const)
       Object.assign(locales[language], extension.locales?.[language])
   }
@@ -119,6 +152,7 @@ export function mergeExtensions(modules: Record<string, { default: ApplicationEx
     previewResourceTools,
     previewTools,
     publicShareTools,
+    projectTypes,
   }
 }
 
@@ -127,3 +161,8 @@ export const extensions = mergeExtensions(
     eager: true,
   }),
 )
+
+/** Missing historical type means prototype; an unavailable module never falls back to HTML. */
+export function contentType(value?: string | null) {
+  return extensions.projectTypes.find((entry) => entry.value === (value || 'prototype'))
+}

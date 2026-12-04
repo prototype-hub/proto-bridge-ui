@@ -18,6 +18,7 @@ import type {
   ShareUpdate,
 } from '@/modules/protohub-manager-ui/types'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
+import { contentType } from '@/app/modules/extensions'
 /** Own share actions and the clock used by validity labels while this dialog is open. */
 export function useShares(version: Ref<Version | undefined>, project: Ref<Project | undefined>) {
   const router = useRouter()
@@ -30,6 +31,7 @@ export function useShares(version: Ref<Version | undefined>, project: Ref<Projec
   const description = ref('')
   const password = ref('')
   const expires = ref<Dayjs>()
+  const allowDownload = ref(false)
   const shareCopy = useShareCopy(
     computed(() =>
       version.value && project.value && projectAllows(project.value, 'manageShares')
@@ -74,6 +76,7 @@ export function useShares(version: Ref<Version | undefined>, project: Ref<Projec
       description.value = ''
       password.value = ''
       expires.value = undefined
+      allowDownload.value = contentType(project.value?.projectType)?.supportsDownload === true
       void resource.load()
       if (version.value && projectAllows(project.value, 'manageShares')) {
         clock = setInterval(() => {
@@ -110,6 +113,9 @@ export function useShares(version: Ref<Version | undefined>, project: Ref<Projec
           password: rawPassword || undefined,
           expiresAt: selectedExpiry,
           revisionMode: revisionMode.value,
+          ...(contentType(project.value?.projectType)?.supportsDownload
+            ? { allowDownload: allowDownload.value }
+            : {}),
         })
       } catch (cause) {
         if (creationGeneration !== generation) return
@@ -124,6 +130,7 @@ export function useShares(version: Ref<Version | undefined>, project: Ref<Projec
       description.value = ''
       password.value = ''
       saved()
+      allowDownload.value = contentType(project.value?.projectType)?.supportsDownload === true
       await resource.load()
       if (creationGeneration === generation) {
         shareCopy.remember(created, rawPassword)
@@ -255,6 +262,7 @@ export function useShares(version: Ref<Version | undefined>, project: Ref<Projec
     description,
     password,
     expires,
+    allowDownload,
     create,
     remove,
     url,

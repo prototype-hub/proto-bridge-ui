@@ -13,6 +13,7 @@ import {
   Button as AButton,
   Modal as AModal,
   Tag as ATag,
+  Switch as ASwitch,
 } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import FormModal from '@/shared/components/FormModal.vue'
@@ -31,6 +32,7 @@ const props = defineProps<{
   busy: boolean
   error: string
   conflict?: boolean
+  downloadOption?: boolean
 }>()
 const emit = defineEmits<{ close: []; save: [input: ShareUpdate]; reload: [] }>()
 const { t, locale } = useI18n()
@@ -40,6 +42,7 @@ const mode = ref<ShareRevisionMode>('fixed')
 const revisionId = ref('')
 const passwordAction = ref<SharePasswordAction>('keep')
 const password = ref('')
+const allowDownload = ref(false)
 const initialDraft = ref('')
 let confirmation: ReturnType<typeof AModal.confirm> | undefined
 const draft = computed(() =>
@@ -50,6 +53,7 @@ const draft = computed(() =>
     revisionId.value,
     passwordAction.value,
     password.value,
+    allowDownload.value,
   ]),
 )
 const open = computed(() => !!props.share)
@@ -80,6 +84,7 @@ watch(
     revisionId.value = share?.revisionId || props.version?.currentRevisionId || ''
     passwordAction.value = 'keep'
     password.value = ''
+    allowDownload.value = share?.allowDownload === true
     initialDraft.value = draft.value
   },
   { immediate: true, flush: 'sync' },
@@ -98,6 +103,7 @@ function save() {
     revisionId: mode.value === 'fixed' ? revisionId.value : undefined,
     passwordAction: passwordAction.value,
     password: passwordAction.value === 'replace' ? password.value : undefined,
+    ...(props.downloadOption ? { allowDownload: allowDownload.value } : {}),
   })
 }
 function leave(reload = false) {
@@ -140,6 +146,14 @@ onScopeDispose(() => confirmation?.destroy())
       }}</a-tag>
     </div>
     <a-alert class="share-edit-hint" type="info" show-icon :message="t('proto.shareEditHint')" />
+    <a-form-item v-if="downloadOption" :label="t('proto.allowDownload')">
+      <a-switch
+        v-model:checked="allowDownload"
+        :aria-label="t('proto.allowDownload')"
+        :disabled="busy || conflict"
+      />
+      <p class="muted">{{ t('proto.allowDownloadHint') }}</p>
+    </a-form-item>
     <h3>{{ t('proto.shareRevisionMode') }}</h3>
     <a-form-item name="description" :label="t('proto.shareDescription')">
       <a-textarea v-model:value="description" :maxlength="2000" :rows="2" show-count />
