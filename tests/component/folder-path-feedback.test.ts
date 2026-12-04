@@ -29,10 +29,13 @@ async function selectFiles(files: File[]) {
     props: { open: true, context: { projectId: 'p1' } },
     global: {
       plugins: [i18n],
-      stubs: { AModal: { template: '<section role="dialog"><slot /></section>' } },
+      stubs: {
+        AModal: { template: '<section role="dialog"><slot /><slot name="footer" /></section>' },
+      },
     },
   })
   wrappers.push(wrapper)
+  await wrapper.get('input[value="folder"]').setValue(true)
   const button = wrapper.findAll('button').find((button) => button.text() === '选择 HTML 文件夹')!
   await button.trigger('click')
   await flushPromises()

@@ -373,3 +373,59 @@ it('counts only permitted payload fields when validating response metadata', () 
   answers.feedback = 'x'.repeat(2001)
   expect(validStudyAnswers(answers, study, true)).toBe(false)
 })
+
+it.each([
+  ['PROTOTYPE_HUB_REVIEW_ORIGIN_DENIED', 'proto.reviewOriginDenied'],
+  ['FORBIDDEN', 'proto.studyUnavailable'],
+])(
+  'clears protected study state while distinguishing %s from access denial',
+  async (code, message) => {
+    const { state } = await setup(visitorScope(), identity())
+    await state.open(study.id)
+    state.answers.feedback = 'Private draft'
+    expect(state.original.value).toBeDefined()
+    vi.mocked(api.publicQuery).mockRejectedValueOnce(new ApiError('Rejected', 403, code))
+    await state.load()
+    expect(state.error.value).toBe(i18n.global.t(message))
+    expect(state.denied.value).toBe(true)
+    expect(state.original.value).toBeUndefined()
+    expect(state.own.value).toBeNull()
+    expect(state.rows.value).toEqual([])
+    expect(state.answers.feedback).toBe('')
+    await state.open(study.id)
+    expect(api.context).toHaveBeenCalledTimes(1)
+  },
+)
+
+it('accepts an empty public study list while refusing unpublished draft definitions', async () => {
+  const { state } = await setup(visitorScope())
+  expect(state.rows.value).toEqual([])
+  expect(state.error.value).toBe('')
+  expect(state.denied.value).toBe(false)
+  vi.mocked(api.context).mockResolvedValueOnce({
+    study: { ...publicStudy(), state: 'draft', contentVersion: null },
+    participation: null,
+  } as never)
+  await state.open(study.id)
+  expect(state.error.value).toBe(i18n.global.t('proto.studyUnavailable'))
+  expect(state.original.value).toBeUndefined()
+  expect(api.participate).not.toHaveBeenCalled()
+})
+
+it('keeps a rejected participation write protected while naming an origin configuration failure', async () => {
+  const { state } = await setup(visitorScope(), identity())
+  await state.open(study.id)
+  state.answers.feedback = 'Private draft'
+  vi.mocked(api.participate).mockRejectedValueOnce(
+    new ApiError('Rejected', 403, 'PROTOTYPE_HUB_REVIEW_ORIGIN_DENIED'),
+  )
+  await state.participate('progress')
+  expect(state.error.value).toBe(i18n.global.t('proto.reviewOriginDenied'))
+  expect(state.denied.value).toBe(true)
+  expect(state.original.value).toBeUndefined()
+  expect(state.own.value).toBeNull()
+  expect(state.answers.feedback).toBe('')
+  expect(state.unknown.value).toBe(false)
+  await state.participate('progress')
+  expect(api.participate).toHaveBeenCalledTimes(1)
+})

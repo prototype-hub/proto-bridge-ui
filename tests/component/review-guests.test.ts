@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { createPinia } from 'pinia'
+import { projectTestPinia } from '../fixtures/project-session'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { reviewGuestsApi } from '@/modules/protohub-manager-ui/api/review-guest'
 import { useReviewGuests } from '@/modules/protohub-manager-ui/views/project/hooks/useReviewGuests'
@@ -294,7 +294,7 @@ it('shows the project entry only when share query and project SHARE both apply',
   vi.mocked(request.get).mockResolvedValue({ success: true, status: 200, result: project })
   const wrapper = mount(ProjectDetail, {
     global: {
-      plugins: [createPinia(), router, i18n],
+      plugins: [projectTestPinia(), router, i18n],
       provide: {
         [permissionKey]: {
           can: (permission: string) => scope.value && grants.value.includes(permission),

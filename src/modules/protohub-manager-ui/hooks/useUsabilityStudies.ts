@@ -204,10 +204,14 @@ export function useUsabilityStudies(
         false
     error.value = notice.value = ''
   }
-  function revoke() {
+  function revoke(cause?: ApiError) {
     clear()
     denied.value = true
-    error.value = t('proto.studyUnavailable')
+    error.value = t(
+      cause?.code === 'PROTOTYPE_HUB_REVIEW_ORIGIN_DENIED'
+        ? 'proto.reviewOriginDenied'
+        : 'proto.studyUnavailable',
+    )
   }
   function current(generation: number) {
     if (generation !== epoch) return false
@@ -280,7 +284,7 @@ export function useUsabilityStudies(
     invalid.value = false
   }
   function failure(cause: unknown) {
-    if (cause instanceof ApiError && [401, 403].includes(cause.status)) revoke()
+    if (cause instanceof ApiError && [401, 403].includes(cause.status)) revoke(cause)
     else
       error.value = t(
         cause instanceof ApiError && cause.status === 404
@@ -466,7 +470,7 @@ export function useUsabilityStudies(
       notice.value = t(missing ? 'proto.studyRemoved' : `proto.studyDone_${operation.kind}`)
     } catch (cause) {
       if (!current(generation) || request.signal.aborted) return
-      if (cause instanceof ApiError && [401, 403].includes(cause.status)) revoke()
+      if (cause instanceof ApiError && [401, 403].includes(cause.status)) revoke(cause)
       else if (cause instanceof ApiError && cause.status >= 400 && cause.status < 500) {
         pending = undefined
         unknown.value = false

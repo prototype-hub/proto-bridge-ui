@@ -124,7 +124,15 @@ export function useReviewThreads(
         ? `${identity.value.session.verificationLevel}:${identity.value.session.guestId}`
         : '',
   )
-  const policyEnabled = computed(() => !isPublic.value || identity.value?.allowComment === true)
+  const policyEnabled = computed(
+    () =>
+      !isPublic.value ||
+      (scope.value?.kind === 'public' &&
+        scope.value.share.reviewEnabled === true &&
+        scope.value.share.revisionMode === 'fixed' &&
+        identity.value?.enabled !== false &&
+        identity.value?.allowComment !== false),
+  )
   const authenticationRequired = computed(
     () =>
       isPublic.value &&
@@ -313,9 +321,11 @@ export function useReviewThreads(
         clearData()
         if (!targeted.value) selectedId.value = undefined
         error.value = t(
-          cause.code === 'PROTOTYPE_HUB_REVIEW_COMMENTS_DISABLED'
-            ? 'proto.feedbackDisabled'
-            : 'proto.feedbackUnavailable',
+          cause.code === 'PROTOTYPE_HUB_REVIEW_ORIGIN_DENIED'
+            ? 'proto.reviewOriginDenied'
+            : cause.code === 'PROTOTYPE_HUB_REVIEW_COMMENTS_DISABLED'
+              ? 'proto.feedbackDisabled'
+              : 'proto.feedbackUnavailable',
         )
         return
       }
