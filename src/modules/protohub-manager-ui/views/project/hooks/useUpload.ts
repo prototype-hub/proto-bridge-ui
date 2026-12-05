@@ -205,13 +205,30 @@ export function useUpload(
     ]
     const target = context.value
     try {
-      // Keep the generated File and creation key for a manual retry of an unknown POST result.
+      const updateOptions =
+        target.version &&
+        (target.projectType || 'prototype') !== 'prototype' &&
+        contentType(target.projectType)
+          ? {
+              ...options,
+              headers: {
+                'Idempotency-Key': intent.key([
+                  target.projectId,
+                  target.version.id,
+                  target.version.currentRevisionId || undefined,
+                  ...args,
+                  ...Object.values(source),
+                ]),
+              },
+            }
+          : options
+      // Manual retries retain the original payload/key so a lost success can replay its receipt.
       await (target.version
         ? versionsApi.update(
             target.version.id,
             ...args,
             target.version.currentRevisionId || undefined,
-            options,
+            updateOptions,
             source,
           )
         : versionsApi.upload(

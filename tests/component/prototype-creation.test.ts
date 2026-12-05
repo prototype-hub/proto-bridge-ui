@@ -18,6 +18,17 @@ vi.mock('@/shared/api/client', () => ({
   request: { get: vi.fn(), post: vi.fn(), put: vi.fn(), remove: vi.fn() },
 }))
 vi.mock('@/shared/api/public-client', () => ({ publicRequest: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('@/app/modules/extensions', () => ({
+  contentType: (value?: string) =>
+    value === 'ui_design'
+      ? {
+          importFile: {
+            validate: (file: File) => file.name.endsWith('.fig'),
+            errorKey: 'proto.zipInvalid',
+          },
+        }
+      : undefined,
+}))
 vi.mock('@/shared/utils/feedback', () => ({ saved: vi.fn(), deleted: vi.fn() }))
 vi.mock('ant-design-vue', () => ({ message: { error: vi.fn(), success: vi.fn() } }))
 const mounted: VueWrapper[] = []
@@ -50,9 +61,9 @@ async function renderProjects() {
   await flushPromises()
   return state
 }
-async function renderUpload(version?: Version) {
+async function renderUpload(version?: Version, projectType?: string) {
   const open = ref(false)
-  const context = ref<UploadContext>({ projectId: 'p1', version })
+  const context = ref<UploadContext>({ projectId: 'p1', version, projectType })
   const done = vi.fn()
   let state!: ReturnType<typeof useUpload>
   mounted.push(
@@ -70,7 +81,12 @@ async function renderUpload(version?: Version) {
   open.value = true
   await nextTick()
   state.form.versionName = 'V2'
-  state.choose(new File(['zip'], 'prototype.zip'))
+  state.choose(
+    new File(
+      [projectType === 'ui_design' ? 'fig' : 'zip'],
+      projectType === 'ui_design' ? 'design.fig' : 'prototype.zip',
+    ),
+  )
   return { state, open, context, done }
 }
 beforeEach(() => {
@@ -269,30 +285,126 @@ it('creates a cryptographically random key on LAN HTTP browsers without randomUU
   expect(intent.key(['Project'])).not.toBe(first)
 })
 
-it('surfaces concurrent revision conflicts without retrying or treating them as an unknown upload result', async () => {
-  const version: Version = {
-    id: 'v1',
-    projectId: 'p1',
-    versionName: 'V1',
-    entryFile: 'index.html',
-    status: 'ready',
-    createdBy: 'admin',
-    createdAt: 1,
-    runtimeBaseUrl: null,
-    previewUrl: null,
-    currentRevisionId: 'r1',
-    revisionId: 'r1',
-    revisionCount: 1,
-    migrationRequired: false,
-  }
-  vi.mocked(request.put).mockRejectedValue(
-    new ApiError('Conflict', 409, 'PROTOTYPE_HUB_VERSION_CONFLICT'),
-  )
-  const { state, done, open } = await renderUpload(version)
+it.each([undefined, 'ui_design'])(
+  'surfaces concurrent revision conflicts for %s without retrying or treating them as an unknown upload result',
+  async (projectType) => {
+    const version: Version = {
+      id: 'v1',
+      projectId: 'p1',
+      versionName: 'V1',
+      entryFile: 'index.html',
+      status: 'ready',
+      createdBy: 'admin',
+      createdAt: 1,
+      runtimeBaseUrl: null,
+      previewUrl: null,
+      currentRevisionId: 'r1',
+      revisionId: 'r1',
+      revisionCount: 1,
+      migrationRequired: false,
+    }
+    vi.mocked(request.put).mockRejectedValue(
+      new ApiError('Conflict', 409, 'PROTOTYPE_HUB_VERSION_CONFLICT'),
+    )
+    const { state, done, open } = await renderUpload(version, projectType)
+    await state.submit()
+    expect(request.put).toHaveBeenCalledOnce()
+    expect(state.task.error.value).toBe(protoLocales.zh.revisionConflict)
+    expect(state.outcomeUnknown.value).toBe(false)
+    expect(open.value).toBe(true)
+    expect(done).not.toHaveBeenCalled()
+  },
+)
+
+const designVersion: Version = {
+  id: 'v1',
+  projectId: 'p1',
+  versionName: 'Design V1',
+  entryFile: 'index.html',
+  status: 'ready',
+  createdBy: 'admin',
+  createdAt: 1,
+  runtimeBaseUrl: null,
+  previewUrl: null,
+  currentRevisionId: 'r1',
+  revisionId: 'r1',
+  revisionCount: 1,
+  migrationRequired: false,
+}
+function replacementKey(index: number) {
+  const headers = vi.mocked(request.put).mock.calls[index]?.[2]?.headers as
+    | Record<string, string>
+    | undefined
+  expect(headers?.['Idempotency-Key']).toEqual(expect.any(String))
+  return headers!['Idempotency-Key']
+}
+it('recovers a design replacement with its original key, file and expected revision after an unknown result', async () => {
+  const { state, open, done } = await renderUpload(designVersion, 'ui_design')
+  state.form.versionName = '  Design V2  '
+  state.form.description = '  Notes  '
+  const originalFile = state.file.value
+  vi.mocked(request.put).mockRejectedValueOnce(new ApiError('Network interrupted'))
   await state.submit()
+  const key = replacementKey(0)
+  expect(state.outcomeUnknown.value).toBe(true)
+  expect(done).not.toHaveBeenCalled()
   expect(request.put).toHaveBeenCalledOnce()
-  expect(state.task.error.value).toBe(protoLocales.zh.revisionConflict)
-  expect(state.outcomeUnknown.value).toBe(false)
+  state.choose(new File(['another design'], 'design.fig'))
+  state.cancel()
   expect(open.value).toBe(true)
+  expect(state.file.value).toBe(originalFile)
+  vi.mocked(request.put).mockResolvedValueOnce(
+    response({ ...designVersion, currentRevisionId: 'r2', revisionId: 'r2' }),
+  )
+  await state.submit()
+  expect(replacementKey(1)).toBe(key)
+  for (const [, data] of vi.mocked(request.put).mock.calls) {
+    const form = data as FormData
+    expect(form.get('expectedRevisionId')).toBe('r1')
+    expect(form.get('file')).toBe(originalFile)
+    expect(form.get('versionName')).toBe('Design V2')
+    expect(form.get('description')).toBe('Notes')
+  }
+  expect(done).toHaveBeenCalledOnce()
+  expect(open.value).toBe(false)
+})
+it('renews a rejected design replacement intent only when its normalized payload or scope changes', async () => {
+  const { state, context, done } = await renderUpload(designVersion, 'ui_design')
+  state.form.versionName = '  Design V2  '
+  state.form.sourceTool = '  Figma  '
+  state.form.sourceUrl = ' https://example.invalid/design/one '
+  vi.mocked(request.put).mockRejectedValue(new ApiError('Rejected', 422))
+  await state.submit()
+  const key = replacementKey(0)
+  expect(state.outcomeUnknown.value).toBe(false)
+  state.form.versionName = 'Design V2'
+  state.form.sourceTool = 'Figma'
+  state.form.sourceUrl = 'https://example.invalid/design/one'
+  await state.submit()
+  expect(replacementKey(1)).toBe(key)
+  state.form.sourceUrl = 'https://example.invalid/design/two'
+  await state.submit()
+  expect(replacementKey(2)).not.toBe(key)
+  state.form.description = 'Changed notes'
+  await state.submit()
+  expect(replacementKey(3)).not.toBe(replacementKey(2))
+  state.form.versionName = 'Design V3'
+  await state.submit()
+  expect(replacementKey(4)).not.toBe(replacementKey(3))
+  state.choose(new File(['new bytes'], 'design.fig'))
+  await state.submit()
+  expect(replacementKey(5)).not.toBe(replacementKey(4))
+  context.value = {
+    projectId: 'p2',
+    projectType: 'ui_design',
+    version: { ...designVersion, id: 'v2', projectId: 'p2', currentRevisionId: 'r3' },
+  }
+  await nextTick()
+  state.choose(new File(['new bytes'], 'design.fig'))
+  await state.submit()
+  expect(replacementKey(6)).not.toBe(replacementKey(5))
+  expect((vi.mocked(request.put).mock.calls[6]?.[1] as FormData).get('expectedRevisionId')).toBe(
+    'r3',
+  )
   expect(done).not.toHaveBeenCalled()
 })
