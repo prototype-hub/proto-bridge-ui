@@ -30,6 +30,7 @@ import CapacityNotice from '@/modules/protohub-manager-ui/views/project/componen
 import ShareDialog from '@/modules/protohub-manager-ui/views/project/components/ShareDialog.vue'
 import { projectListLocation } from '@/modules/protohub-manager-ui/utils/project-navigation'
 import { useSession } from '@/app/stores/session'
+import { usePermissions } from '@/shared/auth/provider'
 import { extensions } from '@/app/modules/extensions'
 import { isPrototypeProjectType } from '@/app/modules/project-types'
 import type { Revision, Version } from '@/modules/protohub-manager-ui/types'
@@ -98,6 +99,7 @@ const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const session = useSession()
+const permissions = usePermissions()
 const organizationProtected = ref(false)
 const {
   resource,
@@ -123,6 +125,12 @@ const {
 } = useProjectDetail(() => !organizationProtected.value)
 const prototypeProject = computed(() =>
   isPrototypeProjectType(resource.data.value.project?.projectType),
+)
+const canManageVersion = computed(
+  () =>
+    (projectAllows(resource.data.value.project, 'edit') &&
+      permissions.can([p.version.save, p.version.delete])) ||
+    (projectAllows(resource.data.value.project, 'manageShares') && permissions.can(p.share.query)),
 )
 // Navigation must not retain an open management scope from the previous project.
 watch(
@@ -229,7 +237,7 @@ watch(
           @changed="(value) => (resource.data.value = { ...resource.data.value, project: value })"
         />
         <router-link
-          v-if="session.can(p.version.query) && resource.data.value.project"
+          v-if="prototypeProject && session.can(p.version.query) && resource.data.value.project"
           :to="{
             name: 'PrototypeHub-search',
             query: { projectId: resource.data.value.project.id },
@@ -400,10 +408,7 @@ watch(
                 /></span>
               </template>
               <details
-                v-if="
-                  projectAllows(resource.data.value.project, 'edit') ||
-                  projectAllows(resource.data.value.project, 'manageShares')
-                "
+                v-if="canManageVersion"
                 class="version-management"
                 :data-share-manage="
                   projectAllows(resource.data.value.project, 'manageShares') &&

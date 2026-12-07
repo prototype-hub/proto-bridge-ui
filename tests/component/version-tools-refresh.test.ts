@@ -9,6 +9,7 @@ import ProjectDetail from '@/modules/protohub-manager-ui/views/project/detail/in
 import { projectTestPinia } from '../fixtures/project-session'
 import { ownerProjectAccess } from '../fixtures/project-access'
 import { useSession } from '@/app/stores/session'
+import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
 const { toolSetup } = vi.hoisted(() => ({ toolSetup: vi.fn() }))
 vi.mock('@/shared/api/client', () => ({
   request: { get: vi.fn(), post: vi.fn(), put: vi.fn(), remove: vi.fn() },
@@ -34,10 +35,12 @@ const wrappers: VueWrapper[] = []
 let updated = false
 let dropAnchor = false
 let projectType: string | null | undefined
+let capabilities = { ...ownerProjectAccess.capabilities }
 beforeEach(() => {
   updated = false
   dropAnchor = false
   projectType = undefined
+  capabilities = { ...ownerProjectAccess.capabilities }
   vi.resetAllMocks()
   const layoutStyle = window.getComputedStyle(document.createElement('div'))
   vi.stubGlobal('getComputedStyle', () => layoutStyle)
@@ -53,36 +56,36 @@ beforeEach(() => {
   vi.mocked(request.get).mockImplementation(async (path) => ({
     success: true,
     status: 200,
-    result:
-      path === '/prototype-hub/projects/p1'
-        ? {
-            id: 'p1',
-            name: 'Project',
-            projectType,
-            createdBy: 'u1',
-            createdAt: 1,
-            updatedAt: 1,
-            ...ownerProjectAccess,
-          }
-        : {
-            projectId: 'p1',
-            versions: {
-              used: updated ? 2 : 1,
-              limit: 5,
-              remaining: updated ? 3 : 4,
-              canCreate: true,
-              overLimit: false,
-            },
+    result: path.startsWith('/prototype-hub/projects/')
+      ? {
+          id: path.split('/').at(-1),
+          name: 'Project',
+          projectType,
+          createdBy: 'u1',
+          createdAt: 1,
+          updatedAt: 1,
+          ...ownerProjectAccess,
+          capabilities,
+        }
+      : {
+          projectId: 'p1',
+          versions: {
+            used: updated ? 2 : 1,
+            limit: 5,
+            remaining: updated ? 3 : 4,
+            canCreate: true,
+            overLimit: false,
           },
+        },
   }))
-  vi.mocked(request.post).mockImplementation(async () => ({
+  vi.mocked(request.post).mockImplementation(async (_path, _data, options) => ({
     success: true,
     status: 200,
     result: {
       data: [
         {
           id: dropAnchor ? 'v2' : 'v1',
-          projectId: 'p1',
+          projectId: options?.params?.projectId || 'p1',
           versionName: 'Version',
           entryFile: 'index.html',
           status: 'ready',
@@ -107,17 +110,23 @@ afterEach(() => {
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
-async function render() {
+async function render(allowed = Object.values(p).flatMap((resource) => Object.values(resource))) {
+  const pinia = projectTestPinia()
+  const session = useSession(pinia)
+  session.permissions = new Set(allowed)
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/projects/:id', name: 'project-detail', component: { template: '<div />' } }],
+    routes: [
+      { path: '/projects/:id', name: 'project-detail', component: { template: '<div />' } },
+      { path: '/search', name: 'PrototypeHub-search', component: { template: '<div />' } },
+    ],
   })
   await router.push('/projects/p1')
   const wrapper = mount(ProjectDetail, {
     attachTo: document.body,
     global: {
-      plugins: [projectTestPinia(), router, i18n],
-      provide: { [permissionKey]: { can: () => true } },
+      plugins: [pinia, router, i18n],
+      provide: { [permissionKey]: { can: session.can } },
       stubs: { UploadDialog: true, ShareDialog: true, ProjectMembersDialog: true },
     },
   })
@@ -186,7 +195,57 @@ it.each([
   expect(wrapper.find(`button[aria-label="${protoLocales.zh.reviewGuests}"]`).exists()).toBe(
     supported,
   )
+  expect(
+    wrapper.findAll('a').some((link) => link.text() === protoLocales.zh.searchThisProject),
+  ).toBe(supported)
   for (const label of [protoLocales.zh.preview, protoLocales.zh.revisionHistory])
     expect(wrapper.find(`button[aria-label="${label}"]`).exists()).toBe(true)
   expect(wrapper.find('.version-management').exists()).toBe(true)
+})
+
+it.each([
+  [true, false, [p.version.save], [protoLocales.zh.update]],
+  [true, false, [p.version.delete], ['删除']],
+  [false, true, [p.share.query], [protoLocales.zh.share]],
+  [true, true, [], []],
+  [false, false, [p.version.save, p.version.delete, p.share.query], []],
+  [true, false, [p.share.query], []],
+  [false, true, [p.version.save, p.version.delete], []],
+] as const)(
+  'shows only meaningful UI-version management for edit=%s share=%s permissions=%j',
+  async (edit, manageShares, allowed, labels) => {
+    projectType = 'ui_design'
+    capabilities = { ...capabilities, edit, manageShares }
+    const { wrapper } = await render([p.project.query, p.version.query, ...allowed])
+    expect(wrapper.find('.version-management').exists()).toBe(labels.length > 0)
+    expect(
+      wrapper
+        .findAll('.version-management button')
+        .map((button) => button.attributes('aria-label')),
+    ).toEqual(labels)
+    for (const label of [protoLocales.zh.preview, protoLocales.zh.revisionHistory])
+      expect(wrapper.find(`button[aria-label="${label}"]`).exists()).toBe(true)
+  },
+)
+
+it('updates prototype-only entrances when the current project changes while keeping UI management', async () => {
+  projectType = 'prototype'
+  const { wrapper, router } = await render()
+  const search = () =>
+    wrapper.findAll('a').find((link) => link.text() === protoLocales.zh.searchThisProject)
+  expect(search()?.attributes('href')).toBe('/search?projectId=p1')
+  expect(wrapper.find('[data-version-tool]').exists()).toBe(true)
+  projectType = 'ui_design'
+  await router.push('/projects/p2')
+  await flushPromises()
+  expect(search()).toBeUndefined()
+  expect(wrapper.find('[data-version-tool]').exists()).toBe(false)
+  expect(wrapper.find(`button[aria-label="${protoLocales.zh.reviewGuests}"]`).exists()).toBe(false)
+  for (const label of [protoLocales.zh.update, protoLocales.zh.share, '删除'])
+    expect(wrapper.find(`.version-management button[aria-label="${label}"]`).exists()).toBe(true)
+  projectType = null
+  await router.push('/projects/p1')
+  await flushPromises()
+  expect(search()?.attributes('href')).toBe('/search?projectId=p1')
+  expect(wrapper.find('[data-version-tool]').exists()).toBe(true)
 })
