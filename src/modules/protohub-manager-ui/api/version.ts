@@ -123,6 +123,19 @@ export const versionsApi = {
         options,
       )
     ).result,
+  renewRevisionPreviewSession: async (
+    id: string,
+    revisionId: string,
+    token: string,
+    options?: RequestOptions,
+  ) =>
+    (
+      await request.post<PreviewSession>(
+        `/prototype-hub/versions/${segment(id)}/revisions/${segment(revisionId)}/preview-session/_renew`,
+        { token },
+        options,
+      )
+    ).result,
   upload: async (
     projectId: string,
     name: string,

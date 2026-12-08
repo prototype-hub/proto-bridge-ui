@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -420,7 +421,9 @@ defineExpose({ canLeave })
               </fieldset>
               <fieldset :disabled="state.busy.value || state.loading.value">
                 <legend>{{ t('proto.documentImages') }}</legend>
-                <p class="document-note">{{ t('proto.documentImageHint') }}</p>
+                <help-tooltip :label="t('proto.feedbackHelp')">{{
+                  t('proto.documentImageHint')
+                }}</help-tooltip>
                 <div v-for="row in imageMaterials" :key="row.id">
                   <label class="document-source"
                     ><input

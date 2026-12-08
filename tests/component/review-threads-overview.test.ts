@@ -1,3 +1,6 @@
+import { Select } from 'ant-design-vue'
+import ProQuery from '@/shared/components/ProQuery.vue'
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ref, shallowRef } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -511,11 +514,19 @@ it.each(['zh', 'en'] as const)(
     expect(wrapper.find('script').exists()).toBe(false)
     expect(wrapper.find('img').exists()).toBe(false)
     expect(wrapper.find('textarea').exists()).toBe(false)
-    const assignment = wrapper.find('.overview-assignment')
+    const assignment = {
+      text: () =>
+        wrapper
+          .findComponent(ProQuery)
+          .props('fields')
+          .find((field) => field.key === 'assignment')
+          ?.options?.map((option) => option.label)
+          .join(' ') || '',
+    }
     expect(assignment.text()).toContain(protoLocales[locale].overviewAssignmentAll)
     expect(assignment.text()).toContain(protoLocales[locale].overviewAssignmentMine)
     expect(assignment.text()).toContain(protoLocales[locale].overviewAssignmentUnassigned)
-    await assignment.find('input[value="mine"]').setValue(true)
+    wrapper.findAllComponents(Select).at(-1)!.vm.$emit('update:value', 'mine')
     await flushPromises()
     expect(state.assignment.value).toBe('mine')
     const button = (text: string) =>
@@ -559,7 +570,9 @@ it.each(['zh', 'en'] as const)(
     await flushPromises()
     expect(state.filter.value).toBe('')
     expect(wrapper.find('.overview-empty').text()).toContain(protoLocales[locale].overviewEmpty)
-    expect(wrapper.find('.overview-help').attributes('open')).toBeUndefined()
+    expect(wrapper.findComponent(HelpTooltip).get('button').attributes('aria-label')).toBe(
+      protoLocales[locale].feedbackHelp,
+    )
   },
 )
 

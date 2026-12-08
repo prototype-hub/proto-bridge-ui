@@ -48,7 +48,7 @@ function proceed() {
     :busy="state.busy.value"
     :error="state.error.value"
     :width="560"
-    :closable="!state.writing.value"
+    :closable="true"
     :keyboard="!state.writing.value"
     form-name="account-password"
     @cancel="cancel"

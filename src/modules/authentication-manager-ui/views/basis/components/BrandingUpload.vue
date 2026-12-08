@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed } from 'vue'
 import { Button as AButton } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
@@ -47,7 +48,7 @@ async function upload(event: Event) {
         }}</a-button></span
       >
     </label>
-    <small>{{ t(hint) }}</small>
+    <help-tooltip :label="t(hint)" :text="t(hint)" />
     <span v-if="task.error.value" role="alert">{{ task.error.value }}</span>
   </div>
 </template>

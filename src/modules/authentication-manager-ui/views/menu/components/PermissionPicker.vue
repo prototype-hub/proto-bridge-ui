@@ -1,10 +1,7 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, onMounted, ref } from 'vue'
-import {
-  Checkbox as ACheckbox,
-  CheckboxGroup as ACheckboxGroup,
-  Input as AInput,
-} from 'ant-design-vue'
+import { Checkbox as ACheckbox, CheckboxGroup as ACheckboxGroup } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { exportPermission_api } from '@/modules/authentication-manager-ui/api/permission/permission'
 import { recordsOf, arrayValue, stringValue } from '@/modules/authentication-manager-ui/utils/model'
@@ -46,11 +43,20 @@ onMounted(resource.load)
 </script>
 <template>
   <div class="permission-picker">
-    <a-input
-      v-model:value="keyword"
-      :placeholder="t('configuration.permissionSearch')"
-      allow-clear
+    <pro-query
+      fixed
+      :fields="[
+        {
+          key: 'keyword',
+          label: 'configuration.permissionSearch',
+          termType: 'like',
+          operators: ['like'],
+        },
+      ]"
+      :values="{ keyword: keyword }"
       :disabled="disabled"
+      @update:values="keyword = String($event.keyword ?? '')"
+      @search="() => {}"
     />
     <load-state
       :loading="resource.loading.value"

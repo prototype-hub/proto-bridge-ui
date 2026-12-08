@@ -11,6 +11,7 @@ import enUS from 'ant-design-vue/es/locale/en_US'
 import { RouterView } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { theme } from './providers/theme'
+import RequestActivity from '@/shared/components/RequestActivity.vue'
 onMounted(() => void useBranding().load())
 const { locale, t } = useI18n()
 const antLocale = computed(() => (locale.value === 'zh' ? zhCN : enUS))
@@ -27,6 +28,6 @@ const reload = () => window.location.reload()
       ><template #extra
         ><a-button @click="reload">{{ t('common.retry') }}</a-button></template
       ></a-result
-    ><router-view v-else
+    ><router-view v-else /><request-activity
   /></a-config-provider>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, ref, type PropType } from 'vue'
 import {
   Tabs as ATabs,
@@ -166,7 +167,9 @@ defineExpose({ focusSelection })
         </template>
       </a-tab-pane>
       <a-tab-pane key="measure" :tab="t('proto.inspectMeasure')">
-        <p class="inspect-intro">{{ t('proto.inspectPickHint') }}</p>
+        <help-tooltip :label="t('proto.feedbackHelp')">{{
+          t('proto.inspectPickHint')
+        }}</help-tooltip>
         <section v-for="slot in ['A', 'B'] as const" :key="slot" class="inspect-selection">
           <div>
             <strong>{{ slot }}</strong
@@ -206,12 +209,11 @@ defineExpose({ focusSelection })
           @click="emit('clear')"
           >{{ t('proto.inspectClear') }}</a-button
         >
-        <details class="inspect-help">
-          <summary>{{ t('proto.inspectHelp') }}</summary>
+        <help-tooltip :label="t('proto.inspectHelp')">
           <p>{{ t('proto.inspectKeyboardHint') }}</p>
           <p>{{ t('proto.inspectRootHint') }}</p>
           <p>{{ t('proto.inspectFreshnessHint') }}</p>
-        </details>
+        </help-tooltip>
       </a-tab-pane>
       <a-tab-pane key="styles" :tab="t('proto.inspectPageStyles')">
         <div class="inspect-style-actions">
@@ -297,12 +299,11 @@ defineExpose({ focusSelection })
             </ul>
           </section>
         </template>
-        <details class="inspect-help">
-          <summary>{{ t('proto.inspectHelp') }}</summary>
+        <help-tooltip :label="t('proto.inspectHelp')">
           <p>{{ t('proto.inspectRootHint') }}</p>
           <p>{{ t('proto.inspectStylesHint') }}</p>
           <p>{{ t('proto.inspectFreshnessHint') }}</p>
-        </details>
+        </help-tooltip>
       </a-tab-pane>
     </a-tabs>
   </aside>

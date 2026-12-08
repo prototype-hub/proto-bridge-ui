@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
 defineOptions({ name: 'PrototypeSearchView' })
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
@@ -6,8 +7,6 @@ import {
   Button as AButton,
   Input as AInput,
   Pagination as APagination,
-  RadioGroup as ARadioGroup,
-  RadioButton as ARadioButton,
   Result as AResult,
   Spin as ASpin,
   Tag as ATag,
@@ -53,10 +52,26 @@ async function search() {
     input.value?.focus()
   }
 }
+let resetting = false
+function reset() {
+  resetting = true
+  state.reset()
+}
+function query() {
+  if (resetting) {
+    resetting = false
+    return
+  }
+  void search()
+}
 async function paginate(page: number, size: number) {
   state.paginate(page, size)
   await nextTick()
   resultHeading.value?.focus()
+}
+function applySearch(values: Record<string, unknown>) {
+  keyword.value = String(values.keyword ?? '').slice(0, 100)
+  type.value = values.type === 'MATERIAL' || values.type === 'FEEDBACK' ? values.type : 'COPY'
 }
 </script>
 <template>
@@ -77,10 +92,28 @@ async function paginate(page: number, size: number) {
           >
         </dl>
       </details>
-      <form class="search-form" @submit.prevent="search">
-        <label for="prototype-content-keyword">{{ t('proto.searchKeyword') }}</label>
-        <div class="search-input-row">
-          <a-input
+      <pro-query
+        fixed
+        :fields="[
+          { key: 'keyword', label: 'proto.searchKeyword', termType: 'like', operators: ['like'] },
+          {
+            key: 'type',
+            label: 'proto.searchType',
+            type: 'select',
+            termType: 'eq',
+            operators: ['eq'],
+            options: types.map((item) => ({ value: item, label: t(`proto.search${item}`) })),
+          },
+        ]"
+        :values="{ keyword, type }"
+        :loading="loading"
+        :disabled="!canQuery || scope === null"
+        @update:values="applySearch"
+        @reset="reset"
+        @search="query"
+      >
+        <template #field-keyword
+          ><a-input
             id="prototype-content-keyword"
             ref="input"
             v-model:value="keyword"
@@ -89,26 +122,16 @@ async function paginate(page: number, size: number) {
             autocomplete="off"
             :maxlength="100"
             :placeholder="t('proto.searchPlaceholder')"
+            :aria-label="t('proto.searchKeyword')"
             :aria-invalid="!!invalid"
             :aria-describedby="invalid ? 'prototype-search-invalid' : 'prototype-search-hint'"
-          />
-          <a-button
-            type="primary"
-            html-type="submit"
-            :loading="loading"
             :disabled="!canQuery || scope === null"
-            ><search-outlined aria-hidden="true" />{{ t('proto.searchSubmit') }}</a-button
-          >
-        </div>
-        <p v-if="invalid" id="prototype-search-invalid" class="search-invalid" role="alert">
-          {{ invalid }}
-        </p>
-      </form>
-      <a-radio-group v-model:value="type" class="search-types" :aria-label="t('proto.searchType')">
-        <a-radio-button v-for="item in types" :key="item" :value="item">{{
-          t(`proto.search${item}`)
-        }}</a-radio-button>
-      </a-radio-group>
+            @press-enter="search"
+        /></template>
+      </pro-query>
+      <p v-if="invalid" id="prototype-search-invalid" class="search-invalid" role="alert">
+        {{ invalid }}
+      </p>
       <p id="prototype-search-hint" class="search-coverage">{{ t(`proto.searchHint${type}`) }}</p>
     </section>
     <a-result

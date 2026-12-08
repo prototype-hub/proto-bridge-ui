@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -362,23 +364,23 @@ defineExpose({ receiveAnchor, runtimeReady, confirmLeave })
             @click="mobileEditor = true"
             >{{ t('proto.specShowDraft') }}</a-button
           >
-          <form class="spec-search" @submit.prevent="state.query()">
-            <label class="sr-only" for="spec-search">{{ t('proto.specSearch') }}</label
-            ><input
-              id="spec-search"
-              v-model="state.search.value"
-              name="titleSearch"
-              autocomplete="off"
-              type="search"
-              :placeholder="t('proto.specSearch')"
-              :disabled="state.locked.value"
-            /><a-button
-              html-type="submit"
-              :disabled="state.locked.value"
-              :loading="state.loading.value"
-              >{{ t('proto.specFilter') }}</a-button
-            >
-          </form>
+          <pro-query
+            fixed
+            :fields="[
+              {
+                key: 'search',
+                label: 'proto.specSearch',
+                type: 'text',
+                termType: 'like',
+                operators: ['like'],
+              },
+            ]"
+            :values="{ search: state.search.value }"
+            :disabled="state.locked.value"
+            :loading="state.loading.value"
+            @update:values="state.search.value = String($event.search ?? '')"
+            @search="state.query()"
+          />
           <p class="spec-count" aria-live="polite">
             {{
               state.loading.value
@@ -414,10 +416,9 @@ defineExpose({ receiveAnchor, runtimeReady, confirmLeave })
             :disabled="state.locked.value"
             @change="state.query($event - 1)"
           />
-          <details class="spec-scope">
-            <summary>{{ t('proto.specScopeDetails') }}</summary>
+          <help-tooltip :label="t('proto.specScopeDetails')">
             <p>{{ t('proto.specScopeHint') }}</p>
-          </details>
+          </help-tooltip>
         </section>
         <section
           class="spec-detail"

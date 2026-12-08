@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, onBeforeUnmount, watch } from 'vue'
 import {
   Alert as AAlert,
@@ -96,7 +97,7 @@ watch(state.invalid, async (value) => {
     :title="t('proto.workItems')"
     width="min(680px, 100vw)"
     root-class-name="work-items-drawer"
-    :closable="!state.busy.value"
+    :closable="true"
     :keyboard="!state.busy.value"
     :mask-closable="!state.busy.value"
     @close="close"
@@ -124,10 +125,9 @@ watch(state.invalid, async (value) => {
         :disabled="state.busy.value || state.unknown.value || state.editing.value"
         @change="selectPage"
       />
-      <details class="work-item-help">
-        <summary>{{ t('proto.feedbackHelp') }}</summary>
+      <help-tooltip :label="t('proto.feedbackHelp')">
         <p class="muted">{{ t('proto.workItemHint') }}</p>
-      </details>
+      </help-tooltip>
       <a-alert
         v-if="state.notice.value"
         class="work-item-notice"

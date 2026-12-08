@@ -9,7 +9,7 @@ import { t } from '@/shared/i18n'
 import { contentType, type MemberContentContext } from '@/app/modules/extensions'
 import type { WorkspaceContext, Project, Revision } from '@/modules/protohub-manager-ui/types'
 
-/** Exchange a member session only on entry or an explicit retry; expiry unmounts the untrusted frame. */
+/** Renew the original member grant without replacing the workspace or its fixed revision. */
 export function usePreview(onMemberUnavailable?: () => void, actorId: () => string = () => '') {
   const route = useRoute()
   const data = shallowRef<WorkspaceContext>()
@@ -21,16 +21,79 @@ export function usePreview(onMemberUnavailable?: () => void, actorId: () => stri
   const expired = ref(false)
   let controller: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
+  let renewalTimer: ReturnType<typeof setTimeout> | undefined
+  let renewalController: AbortController | undefined
+  let deadline = 0
   let generation = 0
 
   function clear() {
     generation++
     controller?.abort()
+    renewalController?.abort()
     clearTimeout(timer)
+    clearTimeout(renewalTimer)
+    deadline = 0
     data.value = undefined
     content.value = undefined
     project.value = undefined
     revision.value = undefined
+  }
+  function expire(unavailable = false) {
+    clear()
+    loading.value = false
+    expired.value = true
+    error.value = t('proto.previewExpired')
+    if (unavailable) onMemberUnavailable?.()
+  }
+  function checkDeadline() {
+    if (deadline && Date.now() >= deadline) expire()
+  }
+  document.addEventListener('visibilitychange', checkDeadline)
+
+  function scheduleRenewal(
+    current: number,
+    versionId: string,
+    revisionId: string,
+    session: { runtimeBaseUrl: string; previewUrl: string; expiresAt: number },
+  ) {
+    deadline = session.expiresAt
+    clearTimeout(timer)
+    clearTimeout(renewalTimer)
+    timer = setTimeout(() => expire(), Math.max(0, deadline - Date.now()))
+    const token = session.runtimeBaseUrl.split('/').filter(Boolean).at(-1) || ''
+    if (!/^[a-f0-9]{64}$/.test(token)) return
+    async function renew() {
+      if (current !== generation || !data.value) return
+      if (Date.now() >= deadline) return expire()
+      const request = new AbortController()
+      renewalController = request
+      try {
+        const result = await versionsApi.renewRevisionPreviewSession(versionId, revisionId, token, {
+          signal: request.signal,
+          silent: true,
+        })
+        if (current !== generation || request.signal.aborted) return
+        if (Date.now() >= deadline) return expire()
+        if (
+          result.runtimeBaseUrl !== session.runtimeBaseUrl ||
+          result.previewUrl !== session.previewUrl ||
+          !Number.isFinite(result.expiresAt) ||
+          result.expiresAt <= Date.now()
+        )
+          return expire(true)
+        scheduleRenewal(current, versionId, revisionId, result)
+      } catch (cause) {
+        if (current !== generation || request.signal.aborted) return
+        if (cause instanceof ApiError && [401, 403, 404].includes(cause.status)) return expire(true)
+        if (Date.now() >= deadline) return expire()
+        if (deadline - Date.now() > 5000) renewalTimer = setTimeout(() => void renew(), 5000)
+      }
+    }
+    const remaining = deadline - Date.now()
+    renewalTimer = setTimeout(
+      () => void renew(),
+      Math.max(0, remaining - Math.min(60000, remaining / 2)),
+    )
   }
   async function load() {
     clear()
@@ -109,13 +172,7 @@ export function usePreview(onMemberUnavailable?: () => void, actorId: () => stri
         entryFile: selectedRevision.entryFile,
         pages,
       }
-      timer = setTimeout(() => {
-        data.value = undefined
-        project.value = undefined
-        revision.value = undefined
-        expired.value = true
-        error.value = t('proto.previewExpired')
-      }, previewSession.expiresAt - Date.now())
+      scheduleRenewal(current, versionId, selectedRevision.id, previewSession)
     } catch (cause) {
       if (
         current !== generation ||
@@ -134,12 +191,17 @@ export function usePreview(onMemberUnavailable?: () => void, actorId: () => stri
   }
   let loadedScope = ''
   const key = computed(() =>
-    JSON.stringify([route.params.projectId, route.params.versionId, route.query.revisionId]),
+    JSON.stringify([
+      route.params.projectId,
+      route.params.versionId,
+      route.query.revisionId,
+      actorId(),
+    ]),
   )
   watch(
     key,
     () => {
-      const scope = JSON.stringify([route.params.projectId, route.params.versionId])
+      const scope = JSON.stringify([route.params.projectId, route.params.versionId, actorId()])
       // Canonicalizing an already-authorized revision must not exchange a second runtime grant.
       if (
         scope === loadedScope &&
@@ -151,6 +213,9 @@ export function usePreview(onMemberUnavailable?: () => void, actorId: () => stri
     },
     { immediate: true, flush: 'sync' },
   )
-  onScopeDispose(clear)
+  onScopeDispose(() => {
+    clear()
+    document.removeEventListener('visibilitychange', checkDeadline)
+  })
   return { data, content, project, revision, loading, error, expired, load }
 }

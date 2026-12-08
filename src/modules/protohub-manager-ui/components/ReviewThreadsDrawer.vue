@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import {
   Drawer as ADrawer,
@@ -222,7 +223,7 @@ function selectImage(event: Event) {
     :open="open"
     :autofocus="false"
     :keyboard="!pendingSelection && !externalBlocked"
-    :closable="!externalBlocked"
+    :closable="true"
     :mask-closable="!externalBlocked"
     :title="t('proto.feedback')"
     :body-style="{ padding: 0 }"
@@ -246,8 +247,7 @@ function selectImage(event: Event) {
         <a-button type="text" @click="emit('overview')">{{ t('proto.feedbackOverview') }}</a-button>
       </header>
       <div class="feedback-workspace">
-        <details class="feedback-help">
-          <summary>{{ t('proto.feedbackHelp') }}</summary>
+        <help-tooltip :label="t('proto.feedbackHelp')">
           <div class="feedback-help-copy">
             <p>{{ t('proto.feedbackPageHint') }}</p>
             <p>{{ t('proto.anchorHint') }}</p>
@@ -256,7 +256,7 @@ function selectImage(event: Event) {
             <p>{{ t('proto.feedbackPlainText') }}</p>
             <p>{{ t('proto.feedbackImageHint') }}</p>
           </div>
-        </details>
+        </help-tooltip>
         <div
           v-if="
             state.isPublic.value &&

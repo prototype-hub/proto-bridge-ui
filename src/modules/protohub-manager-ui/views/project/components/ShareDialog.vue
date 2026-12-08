@@ -308,7 +308,7 @@ function confirmAction(share: Share, action: LifecycleAction) {
     :footer="null"
     :width="1040"
     :mask-closable="false"
-    :closable="!task.busy.value"
+    :closable="true"
     :keyboard="!task.busy.value"
     wrap-class-name="share-management-modal"
     @cancel="close"

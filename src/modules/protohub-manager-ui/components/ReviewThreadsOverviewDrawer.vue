@@ -1,12 +1,12 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, shallowRef, watch } from 'vue'
 import {
   Drawer as ADrawer,
   Button as AButton,
   Alert as AAlert,
   Tag as ATag,
-  RadioGroup as ARadioGroup,
-  RadioButton as ARadioButton,
   Pagination as APagination,
   Modal as AModal,
   Empty as AEmpty,
@@ -48,6 +48,14 @@ function confirmView() {
 watch([() => props.open, state.rows], () => {
   pendingView.value = undefined
 })
+function applyFilters(values: Record<string, unknown>) {
+  const filter = values.state === 'open' || values.state === 'resolved' ? values.state : ''
+  const assignment =
+    values.assignment === 'mine' || values.assignment === 'unassigned' ? values.assignment : ''
+  if (filter !== state.filter.value) void state.changeFilter(filter)
+  if (!state.isPublic.value && assignment !== state.assignment.value)
+    void state.changeAssignment(assignment)
+}
 </script>
 <template>
   <a-drawer
@@ -70,14 +78,13 @@ watch([() => props.open, state.rows], () => {
               t(state.isPublic.value ? 'proto.overviewVisitorScope' : 'proto.overviewMemberScope')
             }}
           </p>
-          <details class="overview-help">
-            <summary>{{ t('proto.feedbackHelp') }}</summary>
+          <help-tooltip :label="t('proto.feedbackHelp')">
             <p>
               {{
                 t(state.isPublic.value ? 'proto.overviewVisitorHint' : 'proto.overviewMemberHint')
               }}
             </p>
-          </details>
+          </help-tooltip>
         </header>
         <div
           v-if="
@@ -104,36 +111,45 @@ watch([() => props.open, state.rows], () => {
             }}</a-button>
           </div>
         </div>
-        <div v-if="state.readable.value" class="overview-filters">
-          <div class="overview-filter">
-            <strong>{{ t('proto.feedbackState') }}</strong>
-            <a-radio-group
-              :value="state.filter.value"
-              :aria-label="t('proto.feedbackState')"
-              :disabled="state.loading.value"
-              @update:value="state.changeFilter"
-            >
-              <a-radio-button value="">{{ t('common.all') }}</a-radio-button>
-              <a-radio-button value="open">{{ t('proto.feedbackOpen') }}</a-radio-button>
-              <a-radio-button value="resolved">{{ t('proto.feedbackResolved') }}</a-radio-button>
-            </a-radio-group>
-          </div>
-          <div v-if="!state.isPublic.value" class="overview-filter overview-assignment">
-            <strong>{{ t('proto.overviewAssignment') }}</strong>
-            <a-radio-group
-              :value="state.assignment.value"
-              :aria-label="t('proto.overviewAssignment')"
-              :disabled="state.loading.value"
-              @update:value="state.changeAssignment"
-            >
-              <a-radio-button value="">{{ t('proto.overviewAssignmentAll') }}</a-radio-button>
-              <a-radio-button value="mine">{{ t('proto.overviewAssignmentMine') }}</a-radio-button>
-              <a-radio-button value="unassigned">{{
-                t('proto.overviewAssignmentUnassigned')
-              }}</a-radio-button>
-            </a-radio-group>
-          </div>
-        </div>
+        <pro-query
+          v-if="state.readable.value"
+          fixed
+          :fields="[
+            {
+              key: 'state',
+              label: 'proto.feedbackState',
+              type: 'select',
+              termType: 'eq',
+              operators: ['eq'],
+              options: [
+                { value: '', label: t('common.all') },
+                { value: 'open', label: t('proto.feedbackOpen') },
+                { value: 'resolved', label: t('proto.feedbackResolved') },
+              ],
+            },
+            ...(!state.isPublic.value
+              ? [
+                  {
+                    key: 'assignment',
+                    label: 'proto.overviewAssignment',
+                    type: 'select' as const,
+                    termType: 'eq',
+                    operators: ['eq'],
+                    options: [
+                      { value: '', label: t('proto.overviewAssignmentAll') },
+                      { value: 'mine', label: t('proto.overviewAssignmentMine') },
+                      { value: 'unassigned', label: t('proto.overviewAssignmentUnassigned') },
+                    ],
+                  },
+                ]
+              : []),
+          ]"
+          :values="{ state: state.filter.value, assignment: state.assignment.value }"
+          :loading="state.loading.value"
+          :disabled="state.loading.value"
+          @update:values="applyFilters"
+          @search="state.load"
+        />
       </div>
       <div v-if="state.readable.value" class="overview-results-heading">
         <div class="overview-result-count" aria-live="polite">

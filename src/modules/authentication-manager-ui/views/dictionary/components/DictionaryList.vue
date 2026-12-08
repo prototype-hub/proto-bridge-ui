@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, ref, onMounted } from 'vue'
 import {
-  InputSearch as AInputSearch,
   Switch as ASwitch,
   Tooltip as ATooltip,
   Popconfirm as APopconfirm,
@@ -99,10 +99,20 @@ onMounted(() => reload(true))
 </script>
 <template>
   <div class="dictionary-left">
-    <a-input-search
-      v-model:value="search"
-      allow-clear
-      :placeholder="t('organization.dictionaryName')"
+    <pro-query
+      fixed
+      :fields="[
+        {
+          key: 'keyword',
+          label: 'organization.dictionaryName',
+          termType: 'like',
+          operators: ['like'],
+        },
+      ]"
+      :values="{ keyword: search }"
+      :loading="list.loading.value"
+      :disabled="false"
+      @update:values="search = String($event.keyword ?? '')"
       @search="reload(true)"
     />
     <a-space wrap class="dictionary-toolbar"

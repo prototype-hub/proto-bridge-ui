@@ -74,6 +74,7 @@ beforeEach(() => {
   vi.mocked(useReviewIdentity).mockReturnValue({
     context: shallowRef(),
     loading: ref(false),
+    error: ref(''),
   } as ReturnType<typeof useReviewIdentity>)
 })
 afterEach(() => {

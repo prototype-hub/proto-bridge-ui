@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, ref, watch, nextTick, type PropType } from 'vue'
-import { Tree as ATree, Empty as AEmpty, InputSearch as AInputSearch } from 'ant-design-vue'
+import { Tree as ATree, Empty as AEmpty } from 'ant-design-vue'
 import { FolderOutlined, FileOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import TextEllipsis from '@/shared/components/TextEllipsis.vue'
@@ -92,14 +93,16 @@ function toggleFolder(key: string) {
 }
 </script>
 <template>
-  <a-input-search
-    v-if="nodes.length"
-    v-model:value="keyword"
-    type="search"
-    :aria-label="t('proto.searchPages')"
-    :placeholder="t('proto.searchPages')"
-    allow-clear
-    class="page-search"
+  <pro-query
+    fixed
+    :fields="[
+      { key: 'keyword', label: 'proto.searchPages', termType: 'like', operators: ['like'] },
+    ]"
+    :values="{ keyword: keyword }"
+    :loading="false"
+    :disabled="false"
+    @update:values="keyword = String($event.keyword ?? '')"
+    @search="() => {}"
   />
   <a-empty v-if="!nodes.length" :description="t('common.empty')" />
   <div v-else ref="tree" class="prototype-page-tree">

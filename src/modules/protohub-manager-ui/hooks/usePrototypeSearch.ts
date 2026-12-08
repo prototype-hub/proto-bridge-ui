@@ -44,6 +44,14 @@ export function usePrototypeSearch(scope: Readonly<Ref<SearchScope | null>>) {
     pageSize.value = size
     void resource.load()
   }
+  function reset() {
+    keyword.value = submitted.value = invalid.value = ''
+    pageIndex.value = 0
+    type.value = 'COPY'
+    resource.data.value = undefined
+    // An empty submitted query aborts the old read without issuing another HTTP request.
+    void resource.load()
+  }
   watch(
     keyword,
     () => {
@@ -80,5 +88,6 @@ export function usePrototypeSearch(scope: Readonly<Ref<SearchScope | null>>) {
     resource,
     submit,
     paginate,
+    reset,
   }
 }

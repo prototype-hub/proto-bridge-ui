@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, type PropType } from 'vue'
+import { computed, ref, watch, type PropType } from 'vue'
 import { Button as AButton } from 'ant-design-vue'
 import { DoubleRightOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import QueryHistory from './QueryHistory.vue'
 import QueryConditions from './QueryConditions.vue'
+import QueryRow from './QueryRow.vue'
 import {
   cloneQueryTerms,
   createQueryGroups,
@@ -15,11 +16,49 @@ import type { Query, QueryDraft, QueryDraftTerm, QueryField } from '@/shared/api
 const props = defineProps({
   fields: { type: Array as PropType<QueryField[]>, required: true },
   target: { type: String, default: '' },
+  fixed: { type: Boolean, default: false },
+  values: { type: Object as PropType<Record<string, unknown>>, default: undefined },
+  loading: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
+  getPopupContainer: {
+    type: Function as PropType<(trigger: HTMLElement) => HTMLElement>,
+    default: undefined,
+  },
 })
-const emit = defineEmits<{ search: [query: Query] }>()
+const emit = defineEmits<{
+  search: [query: Query]
+  'update:values': [values: Record<string, unknown>]
+  reset: []
+}>()
 const { t } = useI18n()
 const expanded = ref(false)
+const root = ref<HTMLElement>()
+defineExpose({
+  focus: () => root.value?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus(),
+})
 const terms = ref<QueryDraftTerm[]>(createQueryGroups(props.fields))
+const fixedValues = ref<Record<string, unknown>>({})
+watch(
+  () => props.values,
+  (values) => {
+    fixedValues.value = { ...values }
+  },
+  { immediate: true, deep: true },
+)
+const fixedTerms = computed<QueryDraftTerm[]>(() =>
+  props.fields.map((field) => ({
+    column: field.key,
+    termType: defaultOperator(field),
+    value: fixedValues.value[field.key],
+    type: 'and',
+  })),
+)
+function changeFixed(index: number, term: QueryDraftTerm) {
+  const field = props.fields[index]
+  if (!field) return
+  fixedValues.value = { ...fixedValues.value, [field.key]: term.value }
+  emit('update:values', { ...fixedValues.value })
+}
 // History and the visible editor share the same draft; only a search crosses into transport terms.
 const currentQuery = computed<Query>(() => ({ terms: terms.value }))
 function leaves(rows: QueryDraftTerm[]): QueryDraftTerm[] {
@@ -36,11 +75,26 @@ function filled(term: QueryDraftTerm): boolean {
     ? term.value.length === 2 && term.value.every((value) => value != null && value !== '')
     : !!term.value.length
 }
-const hiddenCount = computed(() => leaves(terms.value).slice(1).filter(filled).length)
+const hiddenCount = computed(
+  () =>
+    leaves(props.fixed ? fixedTerms.value : terms.value)
+      .slice(1)
+      .filter(filled).length,
+)
 function search() {
-  emit('search', { terms: normalizeQueryTerms(terms.value, props.fields, 'draft') })
+  if (props.disabled) return
+  emit('search', {
+    terms: normalizeQueryTerms(props.fixed ? fixedTerms.value : terms.value, props.fields, 'draft'),
+  })
 }
 function reset() {
+  if (props.disabled) return
+  // Clear consumer-owned results before values change; retain the existing empty-query search event.
+  emit('reset')
+  if (props.fixed) {
+    fixedValues.value = {}
+    emit('update:values', {})
+  }
   terms.value = createQueryGroups(props.fields)
   expanded.value = false
   emit('search', { terms: [] })
@@ -52,8 +106,50 @@ function apply(query: QueryDraft) {
 }
 </script>
 <template>
-  <section class="pro-query" :aria-label="t('system.queryFilters')">
-    <div class="query-layout" :class="{ 'query-layout-collapsed': !expanded }">
+  <section ref="root" class="pro-query" :aria-label="t('system.queryFilters')">
+    <div v-if="fixed" class="query-fixed">
+      <query-row
+        v-for="(term, index) in fixedTerms"
+        v-show="expanded || index === 0"
+        :key="fields[index]!.key"
+        :term="term"
+        :fields="fields"
+        :path="[0, index]"
+        :disabled="disabled"
+        :get-popup-container="getPopupContainer"
+        compact
+        fixed
+        @change="changeFixed(index, $event)"
+        @search="search"
+        ><template v-if="$slots[`field-${term.column}`]" #value
+          ><slot
+            :name="`field-${term.column}`"
+            :value="term.value"
+            :change="(value: unknown) => changeFixed(index, { ...term, value })" /></template
+      ></query-row>
+      <div class="query-footer-actions">
+        <a-button type="primary" :disabled="disabled" :loading="loading" @click="search">{{
+          t('common.search')
+        }}</a-button>
+        <a-button :disabled="disabled" @click="reset">{{ t('system.reset') }}</a-button>
+        <a-button
+          v-if="fields.length > 1"
+          type="link"
+          class="query-toggle"
+          :aria-expanded="expanded"
+          :aria-label="t(expanded ? 'system.collapseQueryFilters' : 'system.moreQueryFilters')"
+          @click="expanded = !expanded"
+        >
+          <span class="query-toggle-label"
+            >{{ t(expanded ? 'system.collapseQueryFilters' : 'system.moreQueryFilters') }}
+            <span v-if="!expanded && hiddenCount" class="query-hidden-count">{{
+              t('system.hiddenQueryConditions', { count: hiddenCount })
+            }}</span> </span
+          ><double-right-outlined :rotate="expanded ? -90 : 90" />
+        </a-button>
+      </div>
+    </div>
+    <div v-else class="query-layout" :class="{ 'query-layout-collapsed': !expanded }">
       <query-conditions
         v-model:terms="terms"
         :fields="fields"
@@ -92,6 +188,7 @@ function apply(query: QueryDraft) {
 </template>
 <style scoped>
 .pro-query {
+  width: 100%;
   container: query-panel / inline-size;
   min-width: 0;
   padding-bottom: var(--space-4);
@@ -100,6 +197,12 @@ function apply(query: QueryDraft) {
   display: grid;
   gap: var(--space-4);
   min-width: 0;
+}
+.query-fixed {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  container: query-group / inline-size;
 }
 .query-layout-collapsed {
   grid-template-columns: minmax(0, 580px) minmax(0, 1fr);

@@ -121,7 +121,11 @@ describe('three-step password dialog', () => {
     )
     await submit()
     expect(dialog().get('input').attributes('disabled')).toBeDefined()
-    expect(dialog().find('.ant-modal-close').exists()).toBe(false)
+    expect(dialog().find('.ant-modal-close').exists()).toBe(true)
+    await dialog().get('.ant-modal-close').trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('update:open')).toBeUndefined()
+    expect(dialog().get('input').element.value).toBe('Newpassword123')
     const cancel = dialog()
       .findAll('button')
       .find((button) => button.text().replace(/\s/g, '') === '取消')!

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -473,19 +474,26 @@ defineExpose({ canLeave })
             <template v-if="state.mode.value === 'browse'">
               <div class="code-browser">
                 <section class="code-list" :aria-label="t('proto.codeMappings')">
-                  <form class="code-query" @submit.prevent="state.query()">
-                    <a-input
-                      v-model:value="state.keyword.value"
-                      :maxlength="120"
-                      :disabled="state.locked.value"
-                      :aria-label="t('proto.codeSearch')"
-                      :placeholder="t('proto.codeSearch')"
-                      allow-clear
-                    />
-                    <a-button html-type="submit" :disabled="state.locked.value">{{
-                      t('proto.codeFind')
-                    }}</a-button>
-                  </form>
+                  <pro-query
+                    :get-popup-container="popupContainer"
+                    fixed
+                    :fields="[
+                      {
+                        key: 'keyword',
+                        label: 'proto.codeSearch',
+                        type: 'text',
+                        termType: 'like',
+                        operators: ['like'],
+                      },
+                    ]"
+                    :values="{ keyword: state.keyword.value }"
+                    :disabled="state.locked.value"
+                    :loading="state.loading.value"
+                    @update:values="
+                      state.keyword.value = String($event.keyword ?? '').slice(0, 120)
+                    "
+                    @search="state.query()"
+                  />
                   <div v-if="state.selectedIds.value.length" class="code-selection">
                     <a-button :disabled="state.locked.value" @click="exportSelected"
                       ><export-outlined aria-hidden="true" />{{

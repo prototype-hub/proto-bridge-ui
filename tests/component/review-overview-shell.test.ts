@@ -130,6 +130,7 @@ async function setup(kind: 'share' | 'preview') {
   vi.mocked(useReviewIdentity).mockReturnValue({
     context: identity,
     loading: ref(false),
+    error: ref(''),
     load: identityLoad,
   } as unknown as ReturnType<typeof useReviewIdentity>)
   vi.mocked(usePreview).mockReturnValue({

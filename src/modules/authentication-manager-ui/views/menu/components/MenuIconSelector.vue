@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
 import { ref, computed } from 'vue'
-import { Modal as AModal, Button as AButton, Input as AInput } from 'ant-design-vue'
+import { Modal as AModal, Button as AButton } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { menuIcons } from '@/shared/utils/menu-icons'
 import MenuIcon from '@/shared/components/MenuIcon.vue'
@@ -28,7 +29,13 @@ function selectIcon(name: string) {
     ><small>{{ t('configuration.chooseIcon') }}</small>
   </button>
   <a-modal v-model:open="open" :title="t('configuration.chooseIcon')" :footer="null" :width="720"
-    ><a-input v-model:value="search" :placeholder="t('system.keyword')" allow-clear />
+    ><pro-query
+      fixed
+      :fields="[{ key: 'keyword', label: 'system.keyword', termType: 'like', operators: ['like'] }]"
+      :values="{ keyword: search }"
+      @update:values="search = String($event.keyword ?? '')"
+      @search="() => {}"
+    />
     <div class="icon-grid">
       <a-button
         v-for="name in icons"

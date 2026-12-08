@@ -11,6 +11,7 @@ import { UserOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { uploadMeAvatar_api } from '@/modules/authentication-manager-ui/api/account/center'
 import { uploadedBrandingUrl } from '@/modules/authentication-manager-ui/utils/branding'
+import { beginRequest } from '@/shared/api/request-activity'
 import {
   avatarPngFile,
   drawAvatar,
@@ -123,6 +124,7 @@ async function adjust() {
   error.value = ''
   reading.value = true
   fetchController = new AbortController()
+  const endRequest = beginRequest()
   try {
     const response = await fetch(model.value, { signal: fetchController.signal })
     if (!response.ok) throw new Error(t('slimming.unreadableAvatar'))
@@ -130,6 +132,7 @@ async function adjust() {
   } catch (value) {
     if (generation === epoch) report(value)
   } finally {
+    endRequest()
     if (generation === epoch) reading.value = false
   }
 }

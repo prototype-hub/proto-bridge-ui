@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -180,13 +182,17 @@ function unload(event: BeforeUnloadEvent) {
 }
 window.addEventListener('beforeunload', unload)
 onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
+function applyFilters(values: Record<string, unknown>) {
+  state.filters.category = String(values.category ?? '') as typeof state.filters.category
+  state.filters.result = String(values.result ?? '') as typeof state.filters.result
+}
 </script>
 <template>
   <a-drawer
     :open="true"
     width="100vw"
     root-class-name="viewport-check-drawer"
-    :closable="false"
+    :closable="true"
     :keyboard="!state.locked.value"
     :mask-closable="false"
     @close="close"
@@ -399,10 +405,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
               />
             </div>
           </div>
-          <details class="viewport-method">
-            <summary>{{ t('proto.viewportMethod') }}</summary>
+          <help-tooltip :label="t('proto.viewportMethod')">
             <p>{{ t('proto.viewportMethodHint') }}</p>
-          </details>
+          </help-tooltip>
         </section>
         <aside class="viewport-records" :aria-label="t('proto.viewportRecords')">
           <div class="viewport-record-heading">
@@ -414,44 +419,32 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
           <p v-if="!state.canEdit.value && !state.denied.value" class="viewport-readonly">
             {{ t('proto.viewportReadOnly') }}
           </p>
-          <div class="viewport-filters">
-            <div>
-              <label for="viewport-filter-category">{{ t('proto.viewportCategory') }}</label
-              ><select
-                id="viewport-filter-category"
-                v-model="state.filters.category"
-                :disabled="state.locked.value"
-              >
-                <option value="">{{ t('proto.viewportAllCategories') }}</option>
-                <option
-                  v-for="category in categories"
-                  :key="category.value"
-                  :value="category.value"
-                >
-                  {{ category.label }}
-                </option>
-              </select>
-            </div>
-            <div>
-              <label for="viewport-filter-result">{{ t('proto.viewportResult') }}</label
-              ><select
-                id="viewport-filter-result"
-                v-model="state.filters.result"
-                :disabled="state.locked.value"
-              >
-                <option value="">{{ t('proto.viewportAllResults') }}</option>
-                <option v-for="result in results" :key="result.value" :value="result.value">
-                  {{ result.label }}
-                </option>
-              </select>
-            </div>
-            <a-button
-              :loading="state.loading.value"
-              :disabled="state.locked.value"
-              @click="state.query()"
-              >{{ t('proto.viewportFilter') }}</a-button
-            >
-          </div>
+          <pro-query
+            fixed
+            :fields="[
+              {
+                key: 'category',
+                label: 'proto.viewportCategory',
+                type: 'select',
+                termType: 'eq',
+                operators: ['eq'],
+                options: categories,
+              },
+              {
+                key: 'result',
+                label: 'proto.viewportResult',
+                type: 'select',
+                termType: 'eq',
+                operators: ['eq'],
+                options: results,
+              },
+            ]"
+            :values="{ category: state.filters.category, result: state.filters.result }"
+            :disabled="state.locked.value"
+            :loading="state.loading.value"
+            @update:values="applyFilters"
+            @search="state.query()"
+          />
           <p v-if="state.result.value" class="viewport-count">
             {{ t('proto.viewportRecordCount', { count: state.result.value.total }) }}
           </p>

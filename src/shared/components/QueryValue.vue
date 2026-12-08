@@ -23,8 +23,15 @@ const props = withDefaults(
     operator?: string
     ariaLabel?: string
     disabled?: boolean
+    getPopupContainer?: (trigger: HTMLElement) => HTMLElement
   }>(),
-  { field: undefined, operator: undefined, ariaLabel: undefined, disabled: false },
+  {
+    field: undefined,
+    operator: undefined,
+    ariaLabel: undefined,
+    disabled: false,
+    getPopupContainer: undefined,
+  },
 )
 const emit = defineEmits<{ 'update:modelValue': [value: unknown]; search: [] }>()
 const { t } = useI18n()
@@ -115,6 +122,7 @@ function updateNumberRange(index: number, value: string | number | null) {
       :value="selected"
       :mode="multiple ? 'multiple' : undefined"
       :options="options.options.value"
+      :get-popup-container="getPopupContainer"
       :loading="options.loading.value"
       :disabled="disabled"
       :placeholder="t('system.keyword')"
@@ -132,6 +140,7 @@ function updateNumberRange(index: number, value: string | number | null) {
       :value="selected"
       :multiple="multiple"
       :tree-data="options.options.value"
+      :get-popup-container="getPopupContainer"
       :field-names="{ label: 'label', value: 'value', children: 'children' }"
       :loading="options.loading.value"
       :disabled="disabled"

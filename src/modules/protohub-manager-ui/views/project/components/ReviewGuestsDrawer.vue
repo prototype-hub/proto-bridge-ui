@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, toRef, shallowRef } from 'vue'
 import {
   Drawer as ADrawer,
@@ -9,7 +10,6 @@ import {
   Tag as ATag,
   Pagination as APagination,
   Button as AButton,
-  Select as ASelect,
 } from 'ant-design-vue'
 import { StopOutlined, CheckCircleOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
@@ -44,17 +44,29 @@ const popupContainer = () => container.value || document.body
         aria-modal="true"
         :aria-label="t('proto.reviewGuests')"
       >
-        <label class="review-guests-filter">
-          <span>{{ t('proto.reviewVerificationLevel') }}</span>
-          <a-select
-            v-model:value="state.verificationLevel.value"
-            :aria-label="t('proto.reviewVerificationLevel')"
-            :options="[
-              { value: 'email', label: t('proto.reviewEmailVerified') },
-              { value: 'unverified', label: t('proto.reviewUnverified') },
-            ]"
-          />
-        </label>
+        <pro-query
+          fixed
+          :fields="[
+            {
+              key: 'verification',
+              label: 'proto.reviewVerificationLevel',
+              type: 'select',
+              termType: 'eq',
+              operators: ['eq'],
+              options: [
+                { value: 'email', label: t('proto.reviewEmailVerified') },
+                { value: 'unverified', label: t('proto.reviewUnverified') },
+              ],
+            },
+          ]"
+          :values="{ verification: state.verificationLevel.value }"
+          :loading="state.loading.value"
+          @update:values="
+            state.verificationLevel.value =
+              $event.verification === 'unverified' ? 'unverified' : 'email'
+          "
+          @search="() => {}"
+        />
         <a-alert
           :type="state.verificationLevel.value === 'email' ? 'info' : 'warning'"
           show-icon
