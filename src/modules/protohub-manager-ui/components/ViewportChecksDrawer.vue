@@ -12,7 +12,7 @@ import {
   Popconfirm as APopconfirm,
   Modal,
 } from 'ant-design-vue'
-import { PlusOutlined, SwapOutlined, ReloadOutlined, CloseOutlined } from '@ant-design/icons-vue'
+import { PlusOutlined, SwapOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '@/app/stores/session'
 import { useViewportChecks } from '../hooks/useViewportChecks'
@@ -182,10 +182,6 @@ function unload(event: BeforeUnloadEvent) {
 }
 window.addEventListener('beforeunload', unload)
 onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
-function applyFilters(values: Record<string, unknown>) {
-  state.filters.category = String(values.category ?? '') as typeof state.filters.category
-  state.filters.result = String(values.result ?? '') as typeof state.filters.result
-}
 </script>
 <template>
   <a-drawer
@@ -200,18 +196,11 @@ function applyFilters(values: Record<string, unknown>) {
     <template #title
       ><span
         >{{ t('proto.viewportChecks')
-        }}<span class="viewport-heading-page"> · {{ state.page.value?.name }}</span></span
+        }}<help-tooltip :label="t('proto.viewportMethod')">
+          <p>{{ t('proto.viewportMethodHint') }}</p> </help-tooltip
+        ><span class="viewport-heading-page"> · {{ state.page.value?.name }}</span></span
       ></template
     >
-    <template #extra
-      ><a-button
-        type="text"
-        :aria-label="t('common.close')"
-        :title="t('common.close')"
-        :disabled="state.locked.value"
-        @click="close"
-        ><close-outlined aria-hidden="true" /></a-button
-    ></template>
     <section
       role="dialog"
       aria-modal="true"
@@ -405,9 +394,6 @@ function applyFilters(values: Record<string, unknown>) {
               />
             </div>
           </div>
-          <help-tooltip :label="t('proto.viewportMethod')">
-            <p>{{ t('proto.viewportMethodHint') }}</p>
-          </help-tooltip>
         </section>
         <aside class="viewport-records" :aria-label="t('proto.viewportRecords')">
           <div class="viewport-record-heading">
@@ -420,14 +406,14 @@ function applyFilters(values: Record<string, unknown>) {
             {{ t('proto.viewportReadOnly') }}
           </p>
           <pro-query
-            fixed
+            target="prototype-viewport-checks"
             :fields="[
               {
                 key: 'category',
                 label: 'proto.viewportCategory',
                 type: 'select',
                 termType: 'eq',
-                operators: ['eq'],
+                operators: ['eq', 'not', 'in', 'nin'],
                 options: categories,
               },
               {
@@ -435,15 +421,13 @@ function applyFilters(values: Record<string, unknown>) {
                 label: 'proto.viewportResult',
                 type: 'select',
                 termType: 'eq',
-                operators: ['eq'],
+                operators: ['eq', 'not', 'in', 'nin'],
                 options: results,
               },
             ]"
-            :values="{ category: state.filters.category, result: state.filters.result }"
             :disabled="state.locked.value"
             :loading="state.loading.value"
-            @update:values="applyFilters"
-            @search="state.query()"
+            @search="state.query(0, $event)"
           />
           <p v-if="state.result.value" class="viewport-count">
             {{ t('proto.viewportRecordCount', { count: state.result.value.total }) }}

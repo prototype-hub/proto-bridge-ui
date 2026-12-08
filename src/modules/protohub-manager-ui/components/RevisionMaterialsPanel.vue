@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ProQuery from '@/shared/components/ProQuery.vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
+import ActionButton from '@/shared/components/ActionButton.vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, toRef, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useSession } from '@/app/stores/session'
@@ -17,6 +18,7 @@ import {
   FileTextOutlined,
   PlusOutlined,
   LinkOutlined,
+  EyeOutlined,
 } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import type { Project, Revision } from '../types'
@@ -237,27 +239,25 @@ defineExpose({ canLeave: state.canLeave })
         </div>
         <div class="materials-toolbar">
           <pro-query
-            fixed
+            target="prototype-revision-materials"
             :fields="[
               {
-                key: 'type',
+                key: 'materialType',
                 label: 'proto.materialFilter',
                 type: 'select',
                 termType: 'eq',
-                operators: ['eq'],
+                operators: ['eq', 'not', 'in', 'nin'],
                 options: [
-                  { value: '', label: t('proto.materialAll') },
+                  { value: 'prototype', label: t('proto.materialPrototype') },
                   { value: 'image', label: t('proto.materialImage') },
                   { value: 'document', label: t('proto.materialDocument') },
                   { value: 'link', label: t('proto.materialLink') },
                 ],
               },
             ]"
-            :values="{ type: state.filter.value }"
             :disabled="state.blocked.value"
             :loading="state.loading.value"
-            @update:values="state.changeFilter(String($event.type ?? '') as MaterialType | '')"
-            @search="state.load"
+            @search="state.changeFilter($event)"
           />
 
           <div v-if="editable" class="materials-add-actions">
@@ -330,21 +330,19 @@ defineExpose({ canLeave: state.canLeave })
                   }}</span>
                 </div>
                 <div class="material-row-actions">
-                  <a-button
+                  <action-button
                     :disabled="state.blocked.value"
-                    :aria-label="`${t('proto.materialView')}: ${name(row)}`"
+                    :label="`${t('proto.materialView')}: ${name(row)}`"
+                    :icon="EyeOutlined"
                     @click="openEditor('view', $event, row)"
-                    >{{ t('proto.materialView') }}</a-button
-                  >
-                  <a-button
+                  />
+                  <action-button
                     v-if="row.materialType !== 'link'"
                     :disabled="state.binaryBusy.value || state.blocked.value"
-                    :aria-label="`${t('proto.materialDownload')}: ${name(row)}`"
-                    @click="state.content(row)"
-                    ><download-outlined aria-hidden="true" />{{
-                      t('proto.materialDownload')
-                    }}</a-button
-                  >
+                    :label="`${t('proto.materialDownload')}: ${name(row)}`"
+                    :icon="DownloadOutlined"
+                    @action="state.content(row)"
+                  />
                 </div>
               </li>
             </ul>
@@ -382,6 +380,12 @@ defineExpose({ canLeave: state.canLeave })
                       : 'proto.materialDetails',
               )
             }}
+            <help-tooltip v-if="state.mode.value === 'upload'" :label="t('proto.feedbackHelp')">{{
+              t('proto.materialUploadHint')
+            }}</help-tooltip
+            ><help-tooltip v-if="linkForm" :label="t('proto.feedbackHelp')">{{
+              t('proto.materialLinkHint')
+            }}</help-tooltip>
           </h3>
           <a-button :disabled="state.blocked.value" @click="backToList">{{
             t('proto.materialBackToList')
@@ -451,7 +455,13 @@ defineExpose({ canLeave: state.canLeave })
             :aria-busy="state.textLoading.value"
           >
             <div class="material-text-heading" role="status">
-              <h4 ref="textHeading" tabindex="-1">{{ t('proto.materialText') }}</h4>
+              <h4 ref="textHeading" tabindex="-1">
+                {{ t('proto.materialText')
+                }}<help-tooltip :label="t('proto.materialTextGuide')">
+                  <p class="muted">{{ t('proto.materialTextLimits') }}</p>
+                  <p>{{ t(`proto.materialTextHint_${textStatus}`) }}</p></help-tooltip
+                >
+              </h4>
               <a-tag :color="textStatus === 'READY' ? 'green' : undefined">{{
                 t(`proto.materialTextStatus_${textStatus}`)
               }}</a-tag>
@@ -496,7 +506,6 @@ defineExpose({ canLeave: state.canLeave })
                 </div>
               </template>
               <template v-else>
-                <p class="material-text-hint">{{ t(`proto.materialTextHint_${textStatus}`) }}</p>
                 <a-button
                   v-if="editable && ['NOT_EXTRACTED', 'FAILED'].includes(textStatus)"
                   type="primary"
@@ -515,9 +524,6 @@ defineExpose({ canLeave: state.canLeave })
                 </p>
               </template>
             </template>
-            <help-tooltip :label="t('proto.materialTextGuide')">
-              <p class="muted">{{ t('proto.materialTextLimits') }}</p>
-            </help-tooltip>
           </section>
           <details
             v-if="state.selected.value.materialType !== 'link'"
@@ -593,16 +599,12 @@ defineExpose({ canLeave: state.canLeave })
               :aria-label="t('proto.materialChoose')"
               @change="state.choose(($event.target as HTMLInputElement).files?.[0])"
             />
-            <help-tooltip :label="t('proto.feedbackHelp')">{{
-              t('proto.materialUploadHint')
-            }}</help-tooltip>
+
             <p v-if="state.file.value" class="material-file-selected" role="status">
               <strong>{{ state.file.value.name }}</strong> · {{ size(state.file.value.size) }}
             </p>
           </template>
-          <help-tooltip v-if="linkForm" :label="t('proto.feedbackHelp')">{{
-            t('proto.materialLinkHint')
-          }}</help-tooltip>
+
           <p v-if="state.mode.value === 'source' && !state.selected.value" class="muted">
             {{ t('proto.materialSourceMissingHint') }}
           </p>
@@ -954,7 +956,6 @@ defineExpose({ canLeave: state.canLeave })
     flex-wrap: wrap;
   }
   .materials-toolbar :deep(.ant-btn),
-  .material-row-actions :deep(.ant-btn),
   .material-form-actions :deep(.ant-btn),
   .material-detail-actions :deep(.ant-btn) {
     min-height: 40px;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CloseOutlined } from '@ant-design/icons-vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
@@ -126,12 +127,23 @@ defineExpose({ canLeave, blocked })
   >
     <header class="approval-heading">
       <div>
-        <h2>{{ revision?.versionName }}</h2>
+        <h2>
+          {{ revision?.versionName
+          }}<help-tooltip :label="t('proto.approvalHelp')">
+            <p>{{ t('proto.approvalScope') }}</p>
+          </help-tooltip>
+        </h2>
         <p class="muted">
           {{ t('proto.approvalFixed') }} · <span translate="no">{{ revision?.id }}</span>
         </p>
       </div>
-      <a-button :disabled="blocked" @click="close">{{ t('common.close') }}</a-button>
+      <a-button
+        class="dialog-close"
+        :aria-label="t('common.close')"
+        :disabled="blocked"
+        @click="close"
+        ><close-outlined aria-hidden="true"
+      /></a-button>
     </header>
     <a-alert
       v-if="state.notice.value"
@@ -330,9 +342,6 @@ defineExpose({ canLeave, blocked })
               />
             </load-state>
           </details>
-          <help-tooltip :label="t('proto.approvalHelp')">
-            <p>{{ t('proto.approvalScope') }}</p>
-          </help-tooltip>
         </template>
       </template>
     </load-state>

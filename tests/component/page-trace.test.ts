@@ -126,7 +126,7 @@ beforeEach(() => {
     pageId,
   }))
   vi.mocked(api.decisions).mockResolvedValue(paged())
-  vi.mocked(api.entries).mockResolvedValue(paged())
+  vi.mocked(api.entries).mockResolvedValue({ ...paged(), entryPageIds: [] })
   vi.mocked(api.sources).mockResolvedValue(
     paged([{ kind: 'work-item', id: 'wi', title: 'Requirement', configVersion: 2 }]),
   )

@@ -1,3 +1,4 @@
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { Select } from 'ant-design-vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -197,7 +198,11 @@ it('renders English definitions and null daily values independently of actual ze
   const { wrapper } = await view()
   expect(wrapper.text()).toContain('Logical versions')
   expect(wrapper.text()).toContain('Not collected')
-  expect(wrapper.text()).toContain('not unique visitors')
+  const help = wrapper
+    .findAllComponents(HelpTooltip)
+    .find((help) => help.props('label') === i18n.global.t('proto.statisticsAbout'))!
+  await help.get('button').trigger('click')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('not unique visitors'))
 })
 it('keeps all-uncollected and actual zero chart states distinct', () => {
   const props = { dateLabel: (date: string) => date, numberLabel: String }

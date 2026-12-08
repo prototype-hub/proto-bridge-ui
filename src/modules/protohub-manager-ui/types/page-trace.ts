@@ -1,3 +1,4 @@
+import type { PageResult, QueryTerm } from '@/shared/api/types'
 import type { Project, Revision, ReviewPage, WorkspaceContext } from './index'
 export interface TraceScope {
   actorId: string
@@ -78,7 +79,11 @@ export interface TracePageQuery {
   pageIndex: number
   pageSize: number
 }
+export interface TraceEntriesPage extends PageResult<TraceEntry> {
+  entryPageIds: string[]
+}
 export interface TraceRelationQuery extends TracePageQuery {
+  terms?: QueryTerm[]
   pageId?: string
   direction?: 'all' | 'incoming' | 'outgoing'
   keyword?: string

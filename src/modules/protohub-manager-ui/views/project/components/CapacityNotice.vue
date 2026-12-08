@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Alert as AAlert, Button as AButton } from 'ant-design-vue'
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { useI18n } from 'vue-i18n'
 import type { Capacity } from '@/modules/protohub-manager-ui/types'
 
@@ -18,7 +19,13 @@ const { t } = useI18n()
   <div class="capacity-notice">
     <div class="capacity-line">
       <div class="capacity-summary" role="status" aria-live="polite">
-        <span class="capacity-scope">{{ t(`proto.capacity.${kind}Scope`) }}</span>
+        <span class="capacity-scope"
+          >{{ t(`proto.capacity.${kind}Scope`)
+          }}<help-tooltip
+            v-if="kind === 'projects'"
+            :label="t('proto.capacityCounting')"
+            :text="t('proto.capacity.projectsCounting')"
+        /></span>
         <span v-if="loading" class="muted">{{ t('proto.capacity.loading') }}</span>
         <template v-else-if="!error && capacity">
           <strong class="capacity-value">{{
@@ -34,13 +41,6 @@ const { t } = useI18n()
       </div>
       <div v-if="$slots.actions" class="capacity-actions"><slot name="actions" /></div>
     </div>
-    <details v-if="kind === 'projects' && compact" class="capacity-counting muted">
-      <summary>{{ t('proto.capacityCounting') }}</summary>
-      <p>{{ t('proto.capacity.projectsCounting') }}</p>
-    </details>
-    <p v-else-if="kind === 'projects'" class="capacity-counting muted">
-      {{ t('proto.capacity.projectsCounting') }}
-    </p>
     <a-alert v-if="!loading && (error || !capacity)" type="warning" show-icon>
       <template #message>{{ t('proto.capacity.unavailable') }}</template>
       <template #action>
@@ -89,10 +89,6 @@ const { t } = useI18n()
 }
 .capacity-actions {
   flex: 0 0 auto;
-}
-.capacity-counting {
-  margin: 0;
-  line-height: 1.65;
 }
 .capacity-notice :deep(.ant-alert-message) {
   overflow-wrap: anywhere;

@@ -309,10 +309,15 @@ defineExpose({ receiveAnchor, runtimeReady, confirmLeave })
     <div class="spec-panel" :inert="drawing || locating" :aria-hidden="drawing || locating">
       <header class="spec-header">
         <div>
-          <h2 id="spec-heading" tabindex="-1">{{ t('proto.functionalSpecs') }}</h2>
+          <h2 id="spec-heading" tabindex="-1">
+            {{ t('proto.functionalSpecs')
+            }}<help-tooltip :label="t('proto.specScopeDetails')">
+              <p>{{ t('proto.specScopeHint') }}</p>
+            </help-tooltip>
+          </h2>
           <p>{{ t('proto.specSnapshot', { page: page.name }) }}</p>
         </div>
-        <a-button type="text" :aria-label="t('proto.specClose')" @click="close"
+        <a-button type="text" class="dialog-close" :aria-label="t('proto.specClose')" @click="close"
           ><close-outlined aria-hidden="true"
         /></a-button>
       </header>
@@ -365,21 +370,18 @@ defineExpose({ receiveAnchor, runtimeReady, confirmLeave })
             >{{ t('proto.specShowDraft') }}</a-button
           >
           <pro-query
-            fixed
+            target="prototype-functional-specs"
             :fields="[
               {
-                key: 'search',
+                key: 'keyword',
                 label: 'proto.specSearch',
                 type: 'text',
                 termType: 'like',
-                operators: ['like'],
               },
             ]"
-            :values="{ search: state.search.value }"
             :disabled="state.locked.value"
             :loading="state.loading.value"
-            @update:values="state.search.value = String($event.search ?? '')"
-            @search="state.query()"
+            @search="state.query(0, $event)"
           />
           <p class="spec-count" aria-live="polite">
             {{
@@ -416,9 +418,6 @@ defineExpose({ receiveAnchor, runtimeReady, confirmLeave })
             :disabled="state.locked.value"
             @change="state.query($event - 1)"
           />
-          <help-tooltip :label="t('proto.specScopeDetails')">
-            <p>{{ t('proto.specScopeHint') }}</p>
-          </help-tooltip>
         </section>
         <section
           class="spec-detail"

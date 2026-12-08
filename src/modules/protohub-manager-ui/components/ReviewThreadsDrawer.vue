@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
+import type { Query } from '@/shared/api/types'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import {
@@ -8,8 +10,6 @@ import {
   Tag as ATag,
   Textarea as ATextarea,
   Pagination as APagination,
-  RadioGroup as ARadioGroup,
-  RadioButton as ARadioButton,
   Input as AInput,
   Select as ASelect,
   Modal as AModal,
@@ -57,7 +57,7 @@ const mode = ref<'list' | 'detail'>(
 const content = ref<HTMLElement>(),
   taskHeading = ref<HTMLElement>(),
   listHeading = ref<HTMLElement>()
-type ListChange = { filter: ReviewThreadState | '' } | { page: number }
+type ListChange = { filter: ReviewThreadState | '' } | { page: number } | { query: Query }
 const pendingSelection = shallowRef<{ thread?: ReviewThread } | ListChange>()
 const blocked = computed(() => state.busy.value || assignment.busy.value || props.externalBlocked)
 const guarded = computed(
@@ -112,7 +112,7 @@ function select(thread?: ReviewThread) {
 function confirmSelection() {
   const pending = pendingSelection.value
   if (!pending) return
-  if ('filter' in pending || 'page' in pending) changeList(pending, true)
+  if ('filter' in pending || 'page' in pending || 'query' in pending) changeList(pending, true)
   else select(pending.thread)
 }
 function cancelPending(event: KeyboardEvent) {
@@ -129,7 +129,8 @@ function changeList(change: ListChange, confirmed = false) {
   if (!confirmed && !state.targeted.value && guarded.value) pendingSelection.value = change
   else {
     pendingSelection.value = undefined
-    if ('filter' in change) state.changeFilter(change.filter)
+    if ('query' in change) state.query(change.query)
+    else if ('filter' in change) state.changeFilter(change.filter)
     else state.page(change.page)
   }
 }
@@ -241,22 +242,23 @@ function selectImage(event: Event) {
     >
       <header class="feedback-context">
         <p class="feedback-page">
-          <strong>{{ page?.name }}</strong
+          <strong
+            >{{ page?.name
+            }}<help-tooltip :label="t('proto.feedbackHelp')">
+              <div class="feedback-help-copy">
+                <p>{{ t('proto.feedbackPageHint') }}</p>
+                <p>{{ t('proto.anchorHint') }}</p>
+                <p>{{ t('proto.anchorSnapshotHint') }}</p>
+                <p>{{ t('proto.elementSnapshotHint') }}</p>
+                <p>{{ t('proto.feedbackPlainText') }}</p>
+                <p>{{ t('proto.feedbackImageHint') }}</p>
+              </div>
+            </help-tooltip></strong
           ><span>{{ page?.path }}</span>
         </p>
         <a-button type="text" @click="emit('overview')">{{ t('proto.feedbackOverview') }}</a-button>
       </header>
       <div class="feedback-workspace">
-        <help-tooltip :label="t('proto.feedbackHelp')">
-          <div class="feedback-help-copy">
-            <p>{{ t('proto.feedbackPageHint') }}</p>
-            <p>{{ t('proto.anchorHint') }}</p>
-            <p>{{ t('proto.anchorSnapshotHint') }}</p>
-            <p>{{ t('proto.elementSnapshotHint') }}</p>
-            <p>{{ t('proto.feedbackPlainText') }}</p>
-            <p>{{ t('proto.feedbackImageHint') }}</p>
-          </div>
-        </help-tooltip>
         <div
           v-if="
             state.isPublic.value &&
@@ -361,16 +363,25 @@ function selectImage(event: Event) {
           >
         </template>
         <div v-if="state.readable.value && mode === 'list'" class="feedback-list-toolbar">
-          <a-radio-group
-            :value="state.filter.value"
+          <pro-query
+            target="prototype-page-threads"
+            :history="!state.isPublic.value"
+            :fields="[
+              {
+                key: 'state',
+                label: 'proto.feedbackState',
+                type: 'select',
+                operators: ['eq', 'not', 'in', 'nin'],
+                options: [
+                  { value: 'open', label: t('proto.feedbackOpen') },
+                  { value: 'resolved', label: t('proto.feedbackResolved') },
+                ],
+              },
+            ]"
             :disabled="blocked"
-            :aria-label="t('proto.feedbackState')"
-            @update:value="(filter) => changeList({ filter })"
-          >
-            <a-radio-button value="">{{ t('common.all') }}</a-radio-button>
-            <a-radio-button value="open">{{ t('proto.feedbackOpen') }}</a-radio-button>
-            <a-radio-button value="resolved">{{ t('proto.feedbackResolved') }}</a-radio-button>
-          </a-radio-group>
+            :loading="state.loading.value"
+            @search="changeList({ query: $event })"
+          />
           <a-button
             type="text"
             :disabled="state.busy.value || state.loading.value"

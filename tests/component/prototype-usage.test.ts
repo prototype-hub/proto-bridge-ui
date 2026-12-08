@@ -211,6 +211,27 @@ it('blocks only new projects at capacity and retains edit/delete actions for exi
   expect(wrapper.find('button[aria-label="删除"]').attributes('disabled')).toBeUndefined()
 })
 
+it('keeps the icon-only project action as a real link and places capacity guidance beside its label', async () => {
+  const { wrapper, router } = await render('projects', true)
+  const link = wrapper.get('a.project-open')
+  expect(link.text()).toBe('')
+  expect(link.find('svg').exists()).toBe(true)
+  expect(link.attributes('aria-label')).toContain(protoLocales.zh.openProject)
+  expect(link.attributes('href')).toContain('/prototype-hub/projects/p1')
+  expect(wrapper.find('.capacity-counting').exists()).toBe(false)
+  expect(wrapper.get('.capacity-scope button').attributes('aria-label')).toBe(
+    protoLocales.zh.capacityCounting,
+  )
+  const path = router.currentRoute.value.path
+  // Prevent jsdom's unsupported new-tab navigation after RouterLink receives the modifier click.
+  link.element.addEventListener('click', (event) => event.preventDefault(), { once: true })
+  await link.trigger('click', { ctrlKey: true })
+  expect(router.currentRoute.value.path).toBe(path)
+  await link.trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe('/prototype-hub/projects/p1')
+})
+
 it('retains version preview/replacement/deletion when no new version can be uploaded', async () => {
   const original = vi.mocked(request.get).getMockImplementation()!
   vi.mocked(request.get).mockImplementation((path, ...args) =>

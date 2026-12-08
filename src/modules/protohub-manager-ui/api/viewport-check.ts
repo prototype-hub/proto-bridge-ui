@@ -1,5 +1,5 @@
 import { request } from '@/shared/api/client'
-import type { RequestOptions } from '@/shared/api/types'
+import type { QueryTerm, RequestOptions } from '@/shared/api/types'
 import type {
   ViewportTarget,
   ViewportPage,
@@ -18,6 +18,7 @@ export const viewportCheckApi = {
     input: {
       pageIndex: number
       pageSize: number
+      terms?: QueryTerm[]
       category?: ViewportCategory
       result?: ViewportResult
     },

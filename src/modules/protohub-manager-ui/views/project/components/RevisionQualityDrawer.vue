@@ -121,10 +121,12 @@ const columns = computed(() => [
           :aria-busy="state.downloading.value"
         >
           <div>
-            <h3>{{ t('proto.qualityExport') }}</h3>
-            <help-tooltip :label="t('proto.feedbackHelp')">{{
-              t('proto.qualityExportHint')
-            }}</help-tooltip>
+            <h3>
+              {{ t('proto.qualityExport')
+              }}<help-tooltip :label="t('proto.feedbackHelp')">{{
+                t('proto.qualityExportHint')
+              }}</help-tooltip>
+            </h3>
           </div>
           <!-- Keep focus while exporting so Escape still reaches the Drawer. -->
           <div class="quality-export-actions">

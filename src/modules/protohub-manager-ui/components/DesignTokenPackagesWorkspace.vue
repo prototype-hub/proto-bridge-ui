@@ -239,7 +239,11 @@ defineExpose({ canLeave })
               :disabled="state.locked.value"
               @click="startImport"
               ><import-outlined aria-hidden="true" />{{ t('proto.tokenImport') }}</a-button
-            ><a-button type="text" :aria-label="t('proto.tokenClose')" @click="close"
+            ><a-button
+              type="text"
+              class="dialog-close"
+              :aria-label="t('proto.tokenClose')"
+              @click="close"
               ><close-outlined aria-hidden="true"
             /></a-button>
           </div>
@@ -346,11 +350,13 @@ defineExpose({ canLeave })
                         : 'proto.tokenSourceEdit',
                     )
                   }}
+                  <help-tooltip
+                    v-if="state.mode.value === 'import'"
+                    :label="t('proto.feedbackHelp')"
+                    >{{ t('proto.tokenFileHint') }}</help-tooltip
+                  >
                 </h2>
                 <section v-if="state.mode.value === 'import'" class="token-file-stage">
-                  <help-tooltip :label="t('proto.feedbackHelp')">{{
-                    t('proto.tokenFileHint')
-                  }}</help-tooltip>
                   <input
                     ref="fileInput"
                     type="file"
@@ -506,6 +512,7 @@ defineExpose({ canLeave })
               />
               <design-token-document-explorer
                 v-else-if="displayedDocument && state.mode.value !== 'source'"
+                :history="!!scope.actorId"
                 :document="displayedDocument"
                 :preview="state.mode.value === 'import'"
                 :loading="state.documentLoading.value"

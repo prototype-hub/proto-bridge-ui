@@ -74,7 +74,7 @@ it('keeps duplicate page links as distinct selectable labels and does not turn e
   expect(wrapper.emitted('select')).toHaveLength(1)
 })
 
-it('finds names and paths literally, retains the active page and opens its ancestors on route selection', async () => {
+it('submits a case-sensitive SQL query over names and paths, retains the active page and opens its ancestors on route selection', async () => {
   const wrapper = mount(PageTree, {
     props: {
       pages: [
@@ -93,13 +93,16 @@ it('finds names and paths literally, retains the active page and opens its ances
     global: { plugins: [i18n] },
   })
   wrappers.push(wrapper)
-  const input = wrapper.get('input')
-  await input.setValue('nested/detail')
+  const input = wrapper.get('input.query-value')
+  await input.setValue('nested/DETAIL')
+  await input.trigger('keydown', { key: 'Enter', keyCode: 13 })
   expect(wrapper.findAll('.tree-page').map((node) => node.text())).toEqual(['Home', 'Details'])
   await input.setValue('.*')
+  await input.trigger('keydown', { key: 'Enter', keyCode: 13 })
   expect(wrapper.text()).toContain('No matches')
   expect(wrapper.findAll('.tree-page').map((node) => node.text())).toEqual(['Home'])
   await input.setValue('')
+  await input.trigger('keydown', { key: 'Enter', keyCode: 13 })
   await wrapper.get('button.tree-folder').trigger('click')
   expect(wrapper.get('button.tree-folder').attributes('aria-expanded')).toBe('false')
   await wrapper.setProps({ selected: 'nested/DETAIL.html', selectedId: 'detail' })
@@ -125,7 +128,8 @@ it('keeps filtered folder state and aria expansion synchronized while allowing t
   const folder = wrapper.get('button.tree-folder')
   await folder.trigger('click')
   expect(folder.attributes('aria-expanded')).toBe('false')
-  await wrapper.get('input').setValue('details')
+  await wrapper.get('input.query-value').setValue('Details')
+  await wrapper.get('input.query-value').trigger('keydown', { key: 'Enter', keyCode: 13 })
   expect(folder.attributes('aria-expanded')).toBe('true')
   await expect.poll(() => wrapper.get('.tree-page').isVisible()).toBe(true)
   await folder.trigger('click')
@@ -136,7 +140,8 @@ it('keeps filtered folder state and aria expansion synchronized while allowing t
   await folder.trigger('click')
   expect(folder.attributes('aria-expanded')).toBe('true')
   await expect.poll(() => wrapper.get('.tree-page').isVisible()).toBe(true)
-  await wrapper.get('input').setValue('')
+  await wrapper.get('input.query-value').setValue('')
+  await wrapper.get('input.query-value').trigger('keydown', { key: 'Enter', keyCode: 13 })
   expect(folder.attributes('aria-expanded')).toBe('false')
 })
 

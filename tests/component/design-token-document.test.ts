@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { Select } from 'ant-design-vue'
 import DesignTokenDocumentExplorer from '@/modules/protohub-manager-ui/components/DesignTokenDocumentExplorer.vue'
 import { i18n } from '@/shared/i18n'
@@ -52,7 +53,8 @@ it('paginates visible tokens but searches and follows references across the comp
     .find((button) => button.text() === '{color.token29}')!
     .trigger('click')
   expect(wrapper.get('#token-detail-heading').text()).toBe('token29')
-  await wrapper.get('input').setValue('token29')
+  await wrapper.get('input.query-value').setValue('token29')
+  await wrapper.get('input.query-value').trigger('keydown', { key: 'Enter', keyCode: 13 })
   expect(wrapper.findAll('.token-results li')).toHaveLength(1)
   expect(wrapper.get('.token-results button').text()).toContain('token29')
 })
@@ -87,7 +89,8 @@ it('keeps chosen inputs separate from defaults and preserves arbitrary modifier 
     ['density', 'compact'],
   ])
   const wrapper = render(doc)
-  expect(wrapper.text()).toContain('默认：day')
+  await wrapper.findComponent(HelpTooltip).get('button').trigger('click')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('默认：day'))
   const control = wrapper.findComponent(Select)
   expect(control.props('value')).toBe('night')
   control.vm.$emit('change', 'day')

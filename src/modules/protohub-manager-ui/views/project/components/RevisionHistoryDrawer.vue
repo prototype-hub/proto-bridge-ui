@@ -11,7 +11,12 @@ import {
   Menu as AMenu,
   MenuItem as AMenuItem,
 } from 'ant-design-vue'
-import { DownOutlined } from '@ant-design/icons-vue'
+import {
+  EyeOutlined,
+  FolderOpenOutlined,
+  ProfileOutlined,
+  SafetyCertificateOutlined,
+} from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { usePermissions } from '@/shared/auth/provider'
 import type { Project, Revision, Version } from '@/modules/protohub-manager-ui/types'
@@ -20,7 +25,7 @@ import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/perm
 import { useRevisions } from '@/modules/protohub-manager-ui/views/project/hooks/useRevisions'
 import DataTable from '@/shared/components/DataTable.vue'
 import LoadState from '@/shared/components/LoadState.vue'
-import PermissionButton from '@/shared/components/PermissionButton.vue'
+import ActionButton from '@/shared/components/ActionButton.vue'
 import TextEllipsis from '@/shared/components/TextEllipsis.vue'
 import { applicationUrl } from '@/modules/protohub-manager-ui/utils/urls'
 import { isPrototypeProjectType } from '@/app/modules/project-types'
@@ -144,7 +149,7 @@ const columns = computed(() => [
     ? [{ title: t('proto.compareSelect'), key: 'select', width: 48 }]
     : []),
   { title: t('proto.revision'), dataIndex: 'id' },
-  { title: t('common.actions'), key: 'actions', width: 280 },
+  { title: t('common.actions'), key: 'actions', width: 180 },
 ])
 </script>
 <template>
@@ -199,7 +204,14 @@ const columns = computed(() => [
       class="stack"
     >
       <header class="history-context">
-        <strong>{{ version?.versionName }}</strong>
+        <strong
+          >{{ version?.versionName
+          }}<help-tooltip v-if="prototypeProject" :label="t('proto.feedbackHelp')">
+            <p class="muted">
+              {{ t('proto.revisionHistoryHint') }} {{ t('proto.compareSelectionHint') }}
+            </p>
+          </help-tooltip></strong
+        >
         <p class="muted">
           {{ t(prototypeProject ? 'proto.historyFixedContext' : 'proto.revisionHistoryHint') }}
         </p>
@@ -212,11 +224,7 @@ const columns = computed(() => [
           t('proto.compareRevisions')
         }}</a-button>
       </div>
-      <help-tooltip v-if="prototypeProject" :label="t('proto.feedbackHelp')">
-        <p class="muted">
-          {{ t('proto.revisionHistoryHint') }} {{ t('proto.compareSelectionHint') }}
-        </p>
-      </help-tooltip>
+
       <load-state
         :loading="state.loading.value && !state.rows.value.length"
         :error="state.error.value"
@@ -248,16 +256,18 @@ const columns = computed(() => [
               <p v-if="record.description" class="muted">{{ record.description }}</p>
             </div>
             <div v-else-if="column.key === 'actions'" class="history-actions">
-              <permission-button
+              <action-button
                 :permission="p.version.query"
-                :aria-label="t('proto.preview')"
-                @click="version && emit('preview', version, record.id)"
-                >{{ t('proto.preview') }}</permission-button
-              >
+                :label="t('proto.preview')"
+                :icon="EyeOutlined"
+                @action="version && emit('preview', version, record.id)"
+              />
               <a-dropdown v-if="prototypeProject" :trigger="['click']"
-                ><a-button @click="rememberResourceTrigger"
-                  >{{ t('proto.pageResources') }} <down-outlined aria-hidden="true" /></a-button
-                ><template #overlay
+                ><action-button
+                  :label="t('proto.pageResources')"
+                  :icon="FolderOpenOutlined"
+                  @click="rememberResourceTrigger"
+                /><template #overlay
                   ><a-menu
                     ><a-menu-item key="approval" @click="approvalRevision = record">{{
                       t('proto.approvalTitle')
@@ -277,18 +287,20 @@ const columns = computed(() => [
                   ></template
                 ></a-dropdown
               >
-              <permission-button
+              <action-button
                 v-if="prototypeProject"
                 :permission="p.version.query"
-                @click="version && emit('workItems', version, record)"
-                >{{ t('proto.workItems') }}</permission-button
-              >
-              <permission-button
+                :label="t('proto.workItems')"
+                :icon="ProfileOutlined"
+                @action="version && emit('workItems', version, record)"
+              />
+              <action-button
                 v-if="prototypeProject"
                 :permission="p.version.query"
+                :label="t('proto.qualityCheck')"
+                :icon="SafetyCertificateOutlined"
                 @click="openQuality(record, $event)"
-                >{{ t('proto.qualityCheck') }}</permission-button
-              >
+              />
             </div>
           </template>
         </data-table>

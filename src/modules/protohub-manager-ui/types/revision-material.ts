@@ -1,3 +1,4 @@
+import type { QueryTerm } from '@/shared/api/types'
 export interface MaterialSource {
   sourceTool?: string | null
   sourceName?: string | null
@@ -42,6 +43,7 @@ export interface RevisionMaterial extends MaterialSource {
   textExtractorVersion?: string | null
 }
 export interface MaterialQuery {
+  terms?: QueryTerm[]
   pageIndex: number
   pageSize: number
   materialType?: MaterialType

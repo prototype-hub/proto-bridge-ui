@@ -139,7 +139,20 @@ const beforeUpload = (selected: File) => {
         class="import-method"
         :disabled="task.busy.value || outcomeUnknown"
       >
-        <legend>{{ t('proto.importMode') }}</legend>
+        <legend>
+          {{ t('proto.importMode')
+          }}<help-tooltip v-if="isPrototype" :label="t('proto.importGuide')">
+            <p class="muted">
+              {{
+                t('proto.folderHint', {
+                  files: FOLDER_LIMITS.maxFiles,
+                  total: FOLDER_LIMITS.maxTotalBytes / 1048576,
+                  single: FOLDER_LIMITS.maxFileBytes / 1048576,
+                })
+              }}
+            </p>
+          </help-tooltip>
+        </legend>
         <div class="import-method-options">
           <label
             ><input v-model="importMode" type="radio" name="importMode" value="zip" />{{
@@ -207,7 +220,13 @@ const beforeUpload = (selected: File) => {
         />
       </details>
       <details class="import-details">
-        <summary>{{ t('proto.materialOptionalSource') }}</summary>
+        <summary>
+          {{ t('proto.materialOptionalSource')
+          }}<help-tooltip
+            :label="t('proto.feedbackHelp')"
+            :text="t('proto.materialSourceDeclared')"
+          />
+        </summary>
         <material-source-fields
           :model="form"
           prefix="import-source"
@@ -218,19 +237,8 @@ const beforeUpload = (selected: File) => {
             }
           "
         />
-        <p class="muted">{{ t('proto.materialSourceDeclared') }}</p>
       </details>
-      <help-tooltip v-if="isPrototype" :label="t('proto.importGuide')">
-        <p class="muted">
-          {{
-            t('proto.folderHint', {
-              files: FOLDER_LIMITS.maxFiles,
-              total: FOLDER_LIMITS.maxTotalBytes / 1048576,
-              single: FOLDER_LIMITS.maxFileBytes / 1048576,
-            })
-          }}
-        </p>
-      </help-tooltip>
+
       <template v-if="phase === 'uploading'">
         <a-progress :percent="progress" status="active" />
         <p role="status">{{ t(progress === 100 ? 'proto.processing' : 'proto.uploading') }}</p>

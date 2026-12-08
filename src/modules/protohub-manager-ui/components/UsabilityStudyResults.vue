@@ -30,6 +30,9 @@ watch(
     <div class="study-toolbar">
       <h2>{{ t('proto.studySubmittedCount', { count: aggregate.submittedCount }) }}</h2>
       <a-button :disabled="loading" @click="emit('export')">{{ t('proto.studyExport') }}</a-button>
+      <help-tooltip v-if="tab === 'summary'" :label="t('proto.feedbackHelp')">{{
+        t('proto.studyCountsHint')
+      }}</help-tooltip>
     </div>
     <div class="study-tabs" :aria-label="t('proto.studyResults')">
       <a-button
@@ -45,7 +48,6 @@ watch(
       >
     </div>
     <template v-if="tab === 'summary'">
-      <help-tooltip :label="t('proto.feedbackHelp')">{{ t('proto.studyCountsHint') }}</help-tooltip>
       <section v-for="(task, index) in aggregate.tasks" :key="index" class="study-aggregate-item">
         <h3>{{ task.title }}</h3>
         <dl class="study-counts">

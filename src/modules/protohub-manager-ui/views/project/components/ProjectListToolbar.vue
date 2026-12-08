@@ -6,9 +6,10 @@ import { Button as AButton, Select as ASelect } from 'ant-design-vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import type { ProjectListQuery, PrototypeListSort } from '@/modules/protohub-manager-ui/types'
-import ProjectLabelSelect from './ProjectLabelSelect.vue'
+import { projectsApi } from '@/modules/protohub-manager-ui/api'
+import { booleanQueryRestore, queryBooleanValue } from '@/shared/utils/query-model'
 type Filters = Pick<ProjectListQuery, 'archived' | 'groupName' | 'tag' | 'favoriteOnly'>
-const props = defineProps<{
+defineProps<{
   keyword: string
   sort: PrototypeListSort
   filters: Filters
@@ -17,7 +18,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   'update:keyword': [value: string]
-  search: []
+  search: [query: Query]
   reset: []
   refresh: []
   sort: [value: PrototypeListSort]
@@ -31,98 +32,67 @@ const sorts = computed(() => [
   { value: 'name:asc', label: t('proto.nameAscending') },
   { value: 'name:desc', label: t('proto.nameDescending') },
 ])
-const states = computed(() => [
-  { value: 'active', label: t('proto.organizationActive') },
-  { value: 'archived', label: t('proto.organizationArchived') },
-  { value: 'all', label: t('proto.organizationAll') },
-])
+const choices = ['eq', 'not', 'in', 'nin']
+const textOperators = ['like', 'nlike', ...choices, 'isnull', 'notnull']
 const fields = computed<QueryField[]>(() => [
-  { key: 'name', label: 'proto.projectNameSearch', termType: 'like', operators: ['like'] },
+  { key: 'name', label: 'proto.projectNameSearch', operators: textOperators },
   {
     key: 'archived',
     label: 'proto.projectState',
     type: 'select',
-    termType: 'eq',
-    operators: ['eq'],
-    options: states.value,
+    operators: choices,
+    options: [
+      { value: 'false', label: t('proto.organizationActive') },
+      { value: 'true', label: t('proto.organizationArchived') },
+    ],
+    prepareValue: queryBooleanValue,
+    restore: booleanQueryRestore('archived'),
   },
   {
     key: 'favoriteOnly',
     label: 'proto.favorites',
     type: 'select',
-    termType: 'eq',
-    operators: ['eq'],
+    operators: choices,
     options: [
-      { value: 'all', label: t('common.all') },
-      { value: 'yes', label: t('proto.favorites') },
+      { value: 'true', label: t('proto.favorites') },
+      { value: 'false', label: t('proto.notFavorites') },
     ],
+    prepareValue: queryBooleanValue,
+    restore: booleanQueryRestore('favoriteOnly'),
   },
-  { key: 'groupName', label: 'proto.projectGroup', termType: 'eq', operators: ['eq'] },
-  { key: 'tag', label: 'proto.projectTags', termType: 'eq', operators: ['eq'] },
+  ...(['group', 'tag'] as const).map((kind) => ({
+    key: kind === 'group' ? 'groupName' : 'tag',
+    label: kind === 'group' ? 'proto.projectGroup' : 'proto.projectTags',
+    type: 'select' as const,
+    operators: kind === 'group' ? [...choices, 'isnull', 'notnull'] : choices,
+    loadOptions: async ({ search, signal }: { search: string; signal: AbortSignal }) =>
+      (
+        await projectsApi.organizationOptions(
+          { kind, keyword: search, pageIndex: 0, pageSize: 50 },
+          { signal, silent: true },
+        )
+      ).data.map((value) => ({ value, label: value })),
+  })),
 ])
-let resetting = false
-function update(values: Record<string, unknown>) {
-  if (!Object.keys(values).length) return
-  emit('update:keyword', String(values.name ?? '').slice(0, 128))
-  const patch: Partial<Filters> = {}
-  const archived = values.archived === 'all' ? null : values.archived === 'archived'
-  const favoriteOnly = values.favoriteOnly === 'yes'
-  const groupName = typeof values.groupName === 'string' ? values.groupName : undefined
-  const tag = typeof values.tag === 'string' && values.tag ? values.tag : undefined
-  if (archived !== props.filters.archived) patch.archived = archived
-  if (favoriteOnly !== !!props.filters.favoriteOnly) patch.favoriteOnly = favoriteOnly
-  if (groupName !== props.filters.groupName) patch.groupName = groupName
-  if (tag !== props.filters.tag) patch.tag = tag
-  if (Object.keys(patch).length) emit('filter', patch)
-}
-function reset() {
-  resetting = true
-  emit('reset')
-}
-function search(_query: Query) {
-  if (resetting) {
-    resetting = false
-    return
-  }
-  emit('search')
-}
 </script>
 <template>
   <div class="project-list-toolbar panel">
     <pro-query
       class="project-filters"
-      fixed
+      target="prototype-projects"
       :fields="fields"
-      :values="{
-        name: keyword,
-        archived: filters.archived === null ? 'all' : filters.archived ? 'archived' : 'active',
-        favoriteOnly: filters.favoriteOnly ? 'yes' : 'all',
-        groupName: filters.groupName,
-        tag: filters.tag,
-      }"
+      :default-terms="[
+        {
+          terms: [
+            { column: 'name', termType: 'like' },
+            { type: 'and', column: 'archived', termType: 'eq', value: 'false' },
+          ],
+        },
+      ]"
       :disabled="disabled"
       :loading="loading"
-      @update:values="update"
-      @reset="reset"
-      @search="search"
-    >
-      <template #field-groupName="{ change }"
-        ><project-label-select
-          :disabled="disabled"
-          kind="group"
-          :value="filters.groupName ?? undefined"
-          :label="t('proto.allGroups')"
-          @change="change"
-      /></template>
-      <template #field-tag="{ change }"
-        ><project-label-select
-          :disabled="disabled"
-          kind="tag"
-          :value="filters.tag ?? undefined"
-          :label="t('proto.allTags')"
-          @change="change"
-      /></template>
-    </pro-query>
+      @search="emit('search', $event)"
+    />
     <div class="project-list-order">
       <label class="sr-only" :for="sortId">{{ t('proto.listSort') }}</label>
       <a-select

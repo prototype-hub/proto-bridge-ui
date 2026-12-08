@@ -1,5 +1,6 @@
 import { reactive, ref } from 'vue'
-import type { PageResult, RequestOptions } from '@/shared/api/types'
+import type { PageResult, RequestOptions, Query, QueryTerm } from '@/shared/api/types'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { useResource } from '@/shared/composables/useResource'
 import type { PrototypeListQuery, PrototypeListSort } from '@/modules/protohub-manager-ui/types'
 
@@ -20,6 +21,7 @@ export function usePrototypeList<T>(
     showLessItems: true,
   })
   let submittedKeyword = ''
+  let submittedTerms: QueryTerm[] | undefined
   const resource = useResource<T[]>(async (signal) => {
     beforeLoad()
     // Queries and failed refreshes must not leave stale rows or counts usable as current scope.
@@ -33,6 +35,7 @@ export function usePrototypeList<T>(
       pageIndex: pagination.current - 1,
       pageSize: pagination.pageSize,
       keyword: submittedKeyword || undefined,
+      ...(submittedTerms ? { terms: cloneQueryTerms(submittedTerms) } : {}),
       sortBy,
       sortOrder,
     }
@@ -55,9 +58,10 @@ export function usePrototypeList<T>(
   }
 
   /** Explicit submit keeps typing local and resets the page before the remote name search. */
-  async function search() {
+  async function search(query?: Query) {
     if (!canLoad()) return
-    submittedKeyword = keyword.value.trim()
+    submittedTerms = query ? cloneQueryTerms(query.terms || []) : undefined
+    submittedKeyword = query ? '' : keyword.value.trim()
     pagination.current = 1
     await resource.load()
   }
@@ -82,6 +86,7 @@ export function usePrototypeList<T>(
   function resetScope() {
     keyword.value = ''
     submittedKeyword = ''
+    submittedTerms = undefined
     sort.value = 'createTime:desc'
     pagination.current = 1
     pagination.total = 0

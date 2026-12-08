@@ -26,6 +26,7 @@ const props = defineProps({
   context: { type: Object as PropType<WorkspaceContext>, required: true },
   pane: { type: String as PropType<WorkspacePane>, default: undefined },
   compact: { type: Boolean, default: false },
+  memberQueryHistory: { type: Boolean, default: false },
   anchorEpoch: { type: Number, default: 0 },
 })
 const emit = defineEmits<{
@@ -207,6 +208,7 @@ function select(path: string, id?: string, page?: PrototypePage) {
         <h2>{{ t('proto.pages') }}</h2>
         <page-tree
           v-if="!isNarrow"
+          :history="memberQueryHistory"
           :pages="context.pages"
           :selected="currentPage"
           :selected-id="pageId"
@@ -291,6 +293,7 @@ function select(path: string, id?: string, page?: PrototypePage) {
       @close="navVisible = false"
       ><section role="dialog" :aria-label="t('proto.pages')" aria-modal="true">
         <page-tree
+          :history="memberQueryHistory"
           :pages="context.pages"
           :selected="currentPage"
           :selected-id="pageId"

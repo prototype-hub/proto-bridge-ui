@@ -71,19 +71,13 @@ onMounted(async () => {
       </p>
     </header>
     <pro-query
-      fixed
-      :fields="[
-        { key: 'search', label: 'proto.assetsSearch', termType: 'like', operators: ['like'] },
-      ]"
-      :values="{ search: state.search.value }"
+      target="prototype-revision-assets"
+      :fields="[{ key: 'search', label: 'proto.assetsSearch' }]"
       :loading="state.loading.value"
       :disabled="state.downloading.value"
-      @update:values="state.search.value = String($event.search ?? '').slice(0, 256)"
       @search="state.query"
     />
-    <help-tooltip :label="t('proto.feedbackHelp')">{{
-      t('proto.assetsSelectionHint')
-    }}</help-tooltip>
+
     <load-state :loading="state.loading.value" :error="state.error.value" @retry="state.load">
       <template v-if="report">
         <div class="assets-results-bar">
@@ -92,7 +86,10 @@ onMounted(async () => {
             :indeterminate="someOnPage"
             :disabled="blocked || !report.data.length"
             @change="state.selectPage($event.target.checked)"
-            >{{ t('proto.assetsSelectPage') }}</a-checkbox
+            >{{ t('proto.assetsSelectPage')
+            }}<help-tooltip :label="t('proto.feedbackHelp')">{{
+              t('proto.assetsSelectionHint')
+            }}</help-tooltip></a-checkbox
           >
           <span class="muted" role="status">{{
             t('proto.assetsMatches', { count: report.total, size: size(report.totalBytes) })
@@ -139,10 +136,19 @@ onMounted(async () => {
           @change="state.page"
         />
         <details class="assets-export-all">
-          <summary>{{ t('proto.assetsWholeRevision') }}</summary>
-          <help-tooltip :label="t('proto.feedbackHelp')">{{
-            t('proto.assetsAllScope')
-          }}</help-tooltip>
+          <summary>
+            {{ t('proto.assetsWholeRevision')
+            }}<help-tooltip :label="t('proto.feedbackHelp')">{{
+              t('proto.assetsScope')
+            }}</help-tooltip
+            ><help-tooltip :label="t('proto.feedbackHelp')">{{
+              t('proto.assetsLimits')
+            }}</help-tooltip
+            ><help-tooltip :label="t('proto.feedbackHelp')">{{
+              t('proto.assetsAllScope')
+            }}</help-tooltip>
+          </summary>
+
           <div class="assets-all-actions">
             <a-button :disabled="blocked || !report.assetCount" @click="state.save('zip', true)">{{
               t('proto.assetsDownloadAll')
@@ -153,10 +159,7 @@ onMounted(async () => {
               >{{ t('proto.assetsAllManifest') }}</a-button
             >
           </div>
-          <help-tooltip :label="t('proto.feedbackHelp')">{{ t('proto.assetsScope') }}</help-tooltip>
-          <help-tooltip :label="t('proto.feedbackHelp')">{{
-            t('proto.assetsLimits')
-          }}</help-tooltip>
+
           <p class="assets-hash muted">{{ t('proto.compareHash') }}: {{ report.manifestSha256 }}</p>
         </details>
       </template>

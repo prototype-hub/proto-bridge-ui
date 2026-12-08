@@ -1,4 +1,4 @@
-import type { PageResult } from '@/shared/api/types'
+import type { PageResult, QueryTerm } from '@/shared/api/types'
 export type SearchType = 'COPY' | 'MATERIAL' | 'FEEDBACK'
 export interface SearchScope {
   projectId?: string
@@ -7,7 +7,8 @@ export interface SearchScope {
 }
 export interface PrototypeSearchQuery extends SearchScope {
   type: SearchType
-  keyword: string
+  keyword?: string
+  terms?: QueryTerm[]
   pageIndex: number
   pageSize: number
 }

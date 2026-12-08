@@ -112,12 +112,14 @@ it.each([
       protoLocales.zh.pageResources,
       protoLocales.zh.workItems,
       protoLocales.zh.qualityCheck,
-    ])
-      expect(
-        drawer()
-          .findAll('button')
-          .some((button) => button.text().includes(label)),
-      ).toBe(supported)
+    ]) {
+      const action = drawer().find(`button[aria-label="${label}"]`)
+      expect(action.exists()).toBe(supported)
+      if (supported) {
+        expect(action.text()).toBe('')
+        expect(action.find('svg').exists()).toBe(true)
+      }
+    }
     const preview = drawer().get(`button[aria-label="${protoLocales.zh.preview}"]`)
     await preview.trigger('click')
     expect(wrapper.emitted('preview')?.[0]).toEqual([version, 'r1'])

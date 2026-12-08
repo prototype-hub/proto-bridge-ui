@@ -22,6 +22,9 @@ import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/perm
 import { permissionKey } from '@/shared/auth/provider'
 import { protoLocales } from '@/modules/protohub-manager-ui/locales'
 import { ApiError } from '@/shared/api/errors'
+import ProQuery from '@/shared/components/ProQuery.vue'
+import QueryValue from '@/shared/components/QueryValue.vue'
+import { Select } from 'ant-design-vue'
 import { i18n } from '@/shared/i18n'
 import { hookHarness } from '../fixtures/hook-harness'
 import { ownerProjectAccess } from '../fixtures/project-access'
@@ -548,6 +551,12 @@ it('explains a disabled policy without sending the visitor into an unnecessary i
   ).toBe(false)
 })
 
+async function filterResolved(wrapper: VueWrapper) {
+  const query = wrapper.findComponent(ProQuery)
+  query.findComponent(QueryValue).findComponent(Select).vm.$emit('update:value', 'resolved')
+  await flushPromises()
+  await query.get('button.ant-btn-primary').trigger('click')
+}
 function feedbackDrawer(state: ReturnType<typeof useReviewThreads>, realDrawer = false) {
   const wrapper = mount(ReviewThreadsDrawer, {
     attachTo: document.body,
@@ -555,6 +564,7 @@ function feedbackDrawer(state: ReturnType<typeof useReviewThreads>, realDrawer =
     global: {
       plugins: [i18n],
       stubs: {
+        QueryHistory: true,
         ...(realDrawer
           ? {}
           : { ADrawer: { name: 'FeedbackDrawerStub', template: '<div><slot /></div>' } }),
@@ -671,7 +681,7 @@ it.each(['filter', 'page'] as const)(
     const wrapper = feedbackDrawer(state)
     await feedbackButton(wrapper, protoLocales.zh.feedbackBackToList).trigger('click')
     const query = async () => {
-      if (change === 'filter') await wrapper.get('input[value="resolved"]').setValue(true)
+      if (change === 'filter') await filterResolved(wrapper)
       else await wrapper.get('.ant-pagination-next button').trigger('click')
     }
     await query()
@@ -696,7 +706,11 @@ it.each(['filter', 'page'] as const)(
     expect(state.imageFile.value).toBeUndefined()
     expect(state.anchor.value).toBeUndefined()
     expect(state.hasPendingRequest.value).toBe(false)
-    expect(state.filter.value).toBe(change === 'filter' ? 'resolved' : '')
+    expect(state.filter.value).toBe('')
+    if (change === 'filter')
+      expect(vi.mocked(publicReviewThreadsApi.query).mock.calls.at(-1)?.[1]).toMatchObject({
+        terms: [{ column: 'state', termType: 'eq', value: 'resolved' }],
+      })
     expect(state.pageIndex.value).toBe(change === 'page' ? 1 : 0)
     expect(publicReviewThreadsApi.createImage).toHaveBeenCalledTimes(2)
   },
@@ -713,12 +727,15 @@ it('keeps located-thread drafts and receipt keys through safe list filtering and
   await state.send()
   const wrapper = feedbackDrawer(state)
   await feedbackButton(wrapper, protoLocales.zh.feedbackBackToList).trigger('click')
-  await wrapper.get('input[value="resolved"]').setValue(true)
+  await filterResolved(wrapper)
   await flushPromises()
   await wrapper.get('.ant-pagination-next button').trigger('click')
   await flushPromises()
   expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false)
-  expect(state.filter.value).toBe('resolved')
+  expect(state.filter.value).toBe('')
+  expect(vi.mocked(publicReviewThreadsApi.query).mock.calls.at(-1)?.[1]).toMatchObject({
+    terms: [{ column: 'state', termType: 'eq', value: 'resolved' }],
+  })
   expect(state.pageIndex.value).toBe(1)
   expect(threadId.value).toBe('t1')
   expect(state.text.value).toBe('Keep the selected thread reply')
@@ -744,9 +761,9 @@ it('cancels a new-draft filter confirmation on immediate Escape without closing 
     await button!.trigger('click')
   }
   await click(protoLocales.zh.feedbackBackToList)
-  const filter = area.get('input[value="resolved"]')
+  const filter = area.get('.pro-query button.ant-btn-primary')
   ;(filter.element as HTMLElement).focus()
-  await filter.setValue(true)
+  await filterResolved(wrapper)
   expect(document.querySelector('[role="alertdialog"]')).not.toBeNull()
   // The modal is visible before its entrance has moved focus out of the list.
   await filter.trigger('keydown', { key: 'Escape', code: 'Escape', keyCode: 27 })

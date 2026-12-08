@@ -1,3 +1,5 @@
+import type { Query, QueryTerm } from '@/shared/api/types'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { pageDeliveriesApi } from '@/modules/protohub-manager-ui/api'
 import type {
@@ -27,6 +29,7 @@ export function usePageDeliveries(
   scope: Ref<PageDeliveriesScope | undefined>,
   initialPage: Ref<string | undefined>,
 ) {
+  const submittedTerms = shallowRef<QueryTerm[]>()
   const permissions = usePermissions()
   const target = computed(() => {
     const value = scope.value
@@ -114,6 +117,7 @@ export function usePageDeliveries(
     selectedPageId.value = ''
     total.value = pageIndex.value = candidateIndex.value = candidateTotal.value = 0
     filter.value = undefined
+    submittedTerms.value = undefined
     candidateKeyword.value = candidateError.value = error.value = ''
     loading.value =
       detailLoading.value =
@@ -179,7 +183,11 @@ export function usePageDeliveries(
         selected.revision.versionId,
         {
           revisionId: selected.revision.id,
-          ...(filter.value ? { state: filter.value } : {}),
+          ...(submittedTerms.value
+            ? { terms: cloneQueryTerms(submittedTerms.value) }
+            : filter.value
+              ? { state: filter.value }
+              : {}),
           pageIndex: pageIndex.value,
           pageSize: 20,
         },
@@ -280,10 +288,14 @@ export function usePageDeliveries(
       void loadCandidates()
     }
   }
-  function changeFilter(value?: PageDeliveryState) {
+  function changeFilter(value?: PageDeliveryState | Query) {
     if (busy.value || unknown.value) return
     selectPage('')
-    filter.value = value
+    if (typeof value === 'object') submittedTerms.value = cloneQueryTerms(value.terms || [])
+    else {
+      filter.value = value
+      submittedTerms.value = undefined
+    }
     pageIndex.value = 0
     void loadList()
   }

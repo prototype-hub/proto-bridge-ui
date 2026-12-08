@@ -1,3 +1,5 @@
+import type { Query, QueryTerm } from '@/shared/api/types'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, ref, shallowRef, watch, onScopeDispose, type Ref } from 'vue'
 import { publicReviewThreadsApi, reviewThreadsApi } from '../api/review-thread'
 import type { ReviewGrant } from '../api/review'
@@ -34,6 +36,7 @@ export function useReviewThreads(
   identity: Ref<ReviewContext | undefined> = shallowRef(),
   location?: { threadId: Ref<string | null | undefined>; select: (thread?: ReviewThread) => void },
 ) {
+  const submittedTerms = shallowRef<QueryTerm[]>()
   const permissions = usePermissions()
   const threads = shallowRef<ReviewThread[]>([]),
     messages = shallowRef<ReviewMessage[]>([])
@@ -357,7 +360,11 @@ export function useReviewThreads(
       pageId: target.page.pageId,
       pageIndex: pageIndex.value,
       pageSize: 20,
-      ...(filter.value ? { state: filter.value } : {}),
+      ...(submittedTerms.value
+        ? { terms: cloneQueryTerms(submittedTerms.value) }
+        : filter.value
+          ? { state: filter.value }
+          : {}),
     }
     try {
       const result =
@@ -463,8 +470,20 @@ export function useReviewThreads(
     messagesPageIndex.value = Math.max(0, Math.min(10000, number - 1))
     void load()
   }
+  function query(input: Query) {
+    if (busy.value) return
+    submittedTerms.value = cloneQueryTerms(input.terms || [])
+    filter.value = ''
+    if (!targeted.value) {
+      selectedId.value = undefined
+      clearDraft()
+    }
+    pageIndex.value = 0
+    void load()
+  }
   function changeFilter(value: ReviewThreadState | '') {
     if (busy.value) return
+    submittedTerms.value = undefined
     filter.value = value
     if (!targeted.value) {
       selectedId.value = undefined
@@ -600,6 +619,7 @@ export function useReviewThreads(
             location?.select(created)
           }
           pageIndex.value = 0
+          submittedTerms.value = undefined
           filter.value = ''
         } else if (file && target.kind === 'public')
           await publicReviewThreadsApi.replyImage(
@@ -637,6 +657,7 @@ export function useReviewThreads(
       if (epoch !== generation || request.signal.aborted) return
       pending.value = undefined
       if (!state && unchangedDraft()) clearDraft()
+      submittedTerms.value = undefined
       filter.value = ''
       messagesPageIndex.value = 0
       await load()
@@ -691,6 +712,7 @@ export function useReviewThreads(
         lastActor = ''
         selectedId.value = undefined
         clearDraft()
+        submittedTerms.value = undefined
         filter.value = ''
         pageIndex.value = messagesPageIndex.value = 0
         needsIdentity.value = false
@@ -767,6 +789,7 @@ export function useReviewThreads(
     page,
     messagePage,
     changeFilter,
+    query,
     send,
     status,
     retry,

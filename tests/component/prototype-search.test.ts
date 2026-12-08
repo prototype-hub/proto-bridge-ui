@@ -49,7 +49,12 @@ it('submits trimmed text, keeps draft edits separate from paging, and resets pag
     expect.objectContaining({ keyword: 'collected copy', pageIndex: 2 }),
     expect.anything(),
   )
+  const calls = vi.mocked(prototypeSearchApi.query).mock.calls.length
   state.type.value = 'MATERIAL'
+  await flushPromises()
+  expect(prototypeSearchApi.query).toHaveBeenCalledTimes(calls)
+  expect(state.hasSubmitted.value).toBe(false)
+  state.submit({ terms: [{ column: 'fileName', termType: 'like', value: '%material%' }] })
   await flushPromises()
   expect(prototypeSearchApi.query).toHaveBeenLastCalledWith(
     expect.objectContaining({ type: 'MATERIAL', pageIndex: 0 }),

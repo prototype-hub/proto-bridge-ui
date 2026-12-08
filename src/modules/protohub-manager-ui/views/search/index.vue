@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import ProQuery from '@/shared/components/ProQuery.vue'
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
+import type { Query, QueryField } from '@/shared/api/types'
 defineOptions({ name: 'PrototypeSearchView' })
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import {
   Button as AButton,
-  Input as AInput,
+  Select as ASelect,
   Pagination as APagination,
   Result as AResult,
   Spin as ASpin,
@@ -24,7 +26,7 @@ const route = useRoute(),
   { t, locale } = useI18n()
 const scope = computed(() => searchScope(route.query))
 const state = usePrototypeSearch(scope)
-const { keyword, submitted, invalid, type, pageIndex, pageSize, canQuery, resource } = state
+const { submitted, invalid, type, pageIndex, pageSize, canQuery, resource, hasSubmitted } = state
 const data = resource.data,
   loading = resource.loading,
   error = resource.error
@@ -46,8 +48,8 @@ const scopeLabel = computed(() =>
 const number = (value: number) => new Intl.NumberFormat(locale.value).format(value)
 const date = (value: number) =>
   new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(value)
-async function search() {
-  if (!state.submit()) {
+async function search(inputQuery?: Query) {
+  if (!state.submit(inputQuery)) {
     await nextTick()
     input.value?.focus()
   }
@@ -55,24 +57,46 @@ async function search() {
 let resetting = false
 function reset() {
   resetting = true
-  state.reset()
+  state.reset(true)
 }
-function query() {
+function query(inputQuery: Query) {
   if (resetting) {
     resetting = false
     return
   }
-  void search()
+  void search(inputQuery)
 }
 async function paginate(page: number, size: number) {
   state.paginate(page, size)
   await nextTick()
   resultHeading.value?.focus()
 }
-function applySearch(values: Record<string, unknown>) {
-  keyword.value = String(values.keyword ?? '').slice(0, 100)
-  type.value = values.type === 'MATERIAL' || values.type === 'FEEDBACK' ? values.type : 'COPY'
-}
+const fields = computed<QueryField[]>(() => {
+  const columns =
+    type.value === 'COPY'
+      ? ['text', 'businessTerm', 'note', 'pagePath']
+      : type.value === 'MATERIAL'
+        ? ['fileName', 'sourceTool', 'sourceName', 'sourceNotes', 'textContent']
+        : ['text']
+  return [
+    ...columns.map((key) => ({ key, label: `proto.searchField_${key}` })),
+    ...(type.value === 'MATERIAL'
+      ? [
+          {
+            key: 'materialType',
+            label: 'proto.materialFilter',
+            type: 'select' as const,
+            operators: ['eq', 'not', 'in', 'nin'],
+            options: [
+              { value: 'image', label: t('proto.materialImage') },
+              { value: 'document', label: t('proto.materialDocument') },
+              { value: 'link', label: t('proto.materialLink') },
+            ],
+          },
+        ]
+      : []),
+  ]
+})
 </script>
 <template>
   <page-container class="content-search" :title="t('proto.searchTitle')">
@@ -92,47 +116,31 @@ function applySearch(values: Record<string, unknown>) {
           >
         </dl>
       </details>
+      <div class="search-types">
+        <label for="prototype-search-source">{{ t('proto.searchType') }}</label>
+        <a-select
+          id="prototype-search-source"
+          :value="type"
+          :aria-label="t('proto.searchType')"
+          :options="types.map((value) => ({ value, label: t(`proto.search${value}`) }))"
+          :disabled="!canQuery || scope === null || loading"
+          @update:value="type = $event as SearchType"
+        />
+        <help-tooltip :label="t('proto.searchAbout')" :text="t(`proto.searchHint${type}`)" />
+      </div>
       <pro-query
-        fixed
-        :fields="[
-          { key: 'keyword', label: 'proto.searchKeyword', termType: 'like', operators: ['like'] },
-          {
-            key: 'type',
-            label: 'proto.searchType',
-            type: 'select',
-            termType: 'eq',
-            operators: ['eq'],
-            options: types.map((item) => ({ value: item, label: t(`proto.search${item}`) })),
-          },
-        ]"
-        :values="{ keyword, type }"
+        :key="type"
+        ref="input"
+        :target="`prototype-content-${type.toLowerCase()}`"
+        :fields="fields"
         :loading="loading"
         :disabled="!canQuery || scope === null"
-        @update:values="applySearch"
         @reset="reset"
         @search="query"
-      >
-        <template #field-keyword
-          ><a-input
-            id="prototype-content-keyword"
-            ref="input"
-            v-model:value="keyword"
-            name="keyword"
-            type="search"
-            autocomplete="off"
-            :maxlength="100"
-            :placeholder="t('proto.searchPlaceholder')"
-            :aria-label="t('proto.searchKeyword')"
-            :aria-invalid="!!invalid"
-            :aria-describedby="invalid ? 'prototype-search-invalid' : 'prototype-search-hint'"
-            :disabled="!canQuery || scope === null"
-            @press-enter="search"
-        /></template>
-      </pro-query>
+      />
       <p v-if="invalid" id="prototype-search-invalid" class="search-invalid" role="alert">
         {{ invalid }}
       </p>
-      <p id="prototype-search-hint" class="search-coverage">{{ t(`proto.searchHint${type}`) }}</p>
     </section>
     <a-result
       v-if="!canQuery"
@@ -173,7 +181,7 @@ function applySearch(values: Record<string, unknown>) {
           ><a-button @click="resource.load">{{ t('proto.searchRetry') }}</a-button></template
         ></a-result
       >
-      <div v-else-if="!submitted" class="search-empty">
+      <div v-else-if="!hasSubmitted" class="search-empty">
         <search-outlined aria-hidden="true" />
         <h3>{{ t('proto.searchStart') }}</h3>
         <p>{{ t('proto.searchStartHint') }}</p>

@@ -96,9 +96,6 @@ function requestPage(page: number) {
       />
     </div>
     <div v-else-if="!loading" class="material-visual-start">
-      <help-tooltip :label="t('proto.feedbackHelp')">{{
-        t(pdf ? 'proto.materialPdfHint' : 'proto.materialImageHint')
-      }}</help-tooltip>
       <a-button type="primary" @click="emit('request', page || 0)">{{
         t(
           error
@@ -107,7 +104,10 @@ function requestPage(page: number) {
               ? 'proto.materialPdfOpen'
               : 'proto.materialPreview',
         )
-      }}</a-button>
+      }}</a-button
+      ><help-tooltip :label="t('proto.feedbackHelp')">{{
+        t(pdf ? 'proto.materialPdfHint' : 'proto.materialImageHint')
+      }}</help-tooltip>
     </div>
   </section>
 </template>
@@ -147,6 +147,10 @@ function requestPage(page: number) {
   cursor: not-allowed;
 }
 .material-visual-start {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
   padding: var(--space-4);
   background: var(--color-background);
 }

@@ -31,7 +31,10 @@ export function useProjects(
       const epoch = actor.requirePermission(p.project.query)
       const result = await (trash.value
         ? projectsApi.deleted(query, options)
-        : projectsApi.query({ ...query, ...filters }, options))
+        : projectsApi.query(
+            query.terms ? { ...query, archived: null } : { ...query, ...filters },
+            options,
+          ))
       if (!actor.current(epoch)) throw new ApiError('Project access unavailable', 403)
       return result
     },

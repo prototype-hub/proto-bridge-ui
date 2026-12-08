@@ -233,19 +233,19 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
           <section class="license-advanced" aria-labelledby="license-advanced-title">
             <div class="license-advanced-heading">
               <div>
-                <h2 id="license-advanced-title">{{ t('proto.licenseAdvancedTitle') }}</h2>
-                <help-tooltip
-                  :label="t('proto.licenseAbout')"
-                  :text="t('proto.licenseAdvancedSeparate')"
-                />
+                <h2 id="license-advanced-title">
+                  {{ t('proto.licenseAdvancedTitle')
+                  }}<help-tooltip :label="t('proto.licenseAbout')"
+                    ><p>{{ t('proto.licenseAdvancedSeparate') }}</p>
+                    <p>{{ t(`proto.licenseAdvancedHint_${advanced.status}`) }}</p></help-tooltip
+                  >
+                </h2>
               </div>
               <strong class="license-advanced-state">{{
                 t(`proto.licenseAdvanced_${advanced.status}`)
               }}</strong>
             </div>
-            <p class="license-advanced-hint">
-              {{ t(`proto.licenseAdvancedHint_${advanced.status}`) }}
-            </p>
+
             <ul v-if="advanced.features.length" class="license-feature-list">
               <li v-for="feature in advanced.features" :key="feature" translate="no">
                 {{ feature }}
@@ -303,9 +303,13 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
         <div class="license-workspace">
           <section class="license-import" aria-labelledby="license-import-title">
             <h2 id="license-import-title" ref="importHeading" tabindex="-1">
-              {{ t('proto.licenseImportTitle') }}
+              {{ t('proto.licenseImportTitle')
+              }}<help-tooltip
+                :label="t('proto.licenseAbout')"
+                :text="t('proto.licenseImportHint')"
+              />
             </h2>
-            <help-tooltip :label="t('proto.licenseAbout')" :text="t('proto.licenseImportHint')" />
+
             <a-alert
               v-if="!data.trustConfigured"
               class="license-trust"
@@ -336,11 +340,15 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
                 {{ t('proto.licenseSelectedFile') }} <span>{{ filename }}</span>
               </p>
               <a-form-item
-                :label="t('proto.licenseDocument')"
                 html-for="license-document"
                 name="document"
                 :validate-status="inputError ? 'error' : undefined"
-              >
+                ><template #label
+                  >{{ t('proto.licenseDocument')
+                  }}<help-tooltip
+                    :label="t('proto.licenseDocument')"
+                    :text="t('proto.licenseFileHint')"
+                /></template>
                 <template v-if="inputError" #help
                   ><span id="license-input-error">{{ inputError }}</span></template
                 >
@@ -354,13 +362,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
                   autocomplete="off"
                   name="license-document"
                   :aria-invalid="!!inputError"
-                  :aria-describedby="inputError ? 'license-input-error' : 'license-document-hint'"
+                  :aria-describedby="inputError ? 'license-input-error' : undefined"
                   @update:value="state.editDocument"
                 />
               </a-form-item>
-              <p id="license-document-hint" class="license-secondary license-field-hint">
-                {{ t('proto.licenseFileHint') }}
-              </p>
+
               <a-alert
                 v-if="trialCandidate"
                 class="license-trial-warning"
@@ -385,11 +391,23 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
 
           <slot name="installation" :status="data" :download-request="downloadRequest">
             <details class="license-installation">
-              <summary>{{ t('proto.licenseInstallation') }}</summary>
-              <help-tooltip
-                :label="t('proto.licenseAbout')"
-                :text="t('proto.licenseInstallationHint')"
-              />
+              <summary>
+                {{ t('proto.licenseInstallation')
+                }}<help-tooltip :label="t('proto.licenseAbout')"
+                  ><p>{{ t('proto.licenseInstallationHint') }}</p>
+                  <p>
+                    {{
+                      t('proto.licenseFreeHint', {
+                        projects: number(data.freeEntitlements.maxProjects),
+                        versions: number(data.freeEntitlements.baseVersionsPerProject),
+                      })
+                    }}
+                  </p>
+                  <p>{{ t('proto.licenseOfflineHint') }}</p>
+                  <p>{{ t('proto.licenseRestoreHint') }}</p>
+                </help-tooltip>
+              </summary>
+
               <dl class="license-identity">
                 <div>
                   <dt>{{ t('proto.licenseInstallationId') }}</dt>
@@ -401,18 +419,6 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
                   t('proto.licenseDownloadRequest')
                 }}</a-button
               >
-              <help-tooltip :label="t('proto.licenseAbout')">
-                <p>
-                  {{
-                    t('proto.licenseFreeHint', {
-                      projects: number(data.freeEntitlements.maxProjects),
-                      versions: number(data.freeEntitlements.baseVersionsPerProject),
-                    })
-                  }}
-                </p>
-                <p>{{ t('proto.licenseOfflineHint') }}</p>
-                <p>{{ t('proto.licenseRestoreHint') }}</p>
-              </help-tooltip>
             </details>
           </slot>
         </div>
@@ -422,7 +428,60 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
           class="license-record"
           aria-labelledby="license-record-title"
         >
-          <h2 id="license-record-title">{{ t('proto.licenseAcceptedRecord') }}</h2>
+          <h2 id="license-record-title">
+            {{ t('proto.licenseAcceptedRecord')
+            }}<help-tooltip :label="t('proto.licenseShowClaims')">
+              <p>{{ t('proto.licenseVerifiedOnly') }}</p>
+              <dl class="license-claims">
+                <div>
+                  <dt>{{ t('proto.licenseFingerprint') }}</dt>
+                  <dd translate="no">{{ data.acceptedCredential.fingerprint }}</dd>
+                </div>
+                <div>
+                  <dt>{{ t('proto.licenseKeyId') }}</dt>
+                  <dd>{{ data.acceptedCredential.keyId }}</dd>
+                </div>
+                <template v-if="claims"
+                  ><div>
+                    <dt>{{ t('proto.licenseCustomer') }}</dt>
+                    <dd>{{ claims.customer }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('proto.licenseEdition') }}</dt>
+                    <dd>{{ claims.edition }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('proto.licenseClaimedProjects') }}</dt>
+                    <dd>{{ number(claims.maxProjects) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('proto.licenseClaimedVersions') }}</dt>
+                    <dd>{{ number(claims.maxVersionsPerProject) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('proto.licenseFeatures') }}</dt>
+                    <dd>{{ claims.features.join(', ') || t('proto.licenseNone') }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('proto.licenseIssuedAt') }}</dt>
+                    <dd>{{ date(claims.issuedAt) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('proto.licenseNotBefore') }}</dt>
+                    <dd>{{ date(claims.notBefore) }}</dd>
+                  </div>
+                  <div v-if="claims.trialEndsAt != null">
+                    <dt>{{ t('proto.licenseTrialEndsAt') }}</dt>
+                    <dd>{{ date(claims.trialEndsAt) }}</dd>
+                  </div>
+                  <div v-if="claims.maintenanceUntil != null">
+                    <dt>{{ t('proto.licenseMaintenanceUntil') }}</dt>
+                    <dd>{{ date(claims.maintenanceUntil) }}</dd>
+                  </div>
+                </template>
+              </dl>
+            </help-tooltip>
+          </h2>
           <dl class="license-record-summary">
             <div>
               <dt>{{ t('proto.licenseCredentialId') }}</dt>
@@ -437,57 +496,6 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
               <dd>{{ date(data.acceptedCredential.acceptedAt) }}</dd>
             </div>
           </dl>
-          <help-tooltip :label="t('proto.licenseShowClaims')">
-            <p>{{ t('proto.licenseVerifiedOnly') }}</p>
-            <dl class="license-claims">
-              <div>
-                <dt>{{ t('proto.licenseFingerprint') }}</dt>
-                <dd translate="no">{{ data.acceptedCredential.fingerprint }}</dd>
-              </div>
-              <div>
-                <dt>{{ t('proto.licenseKeyId') }}</dt>
-                <dd>{{ data.acceptedCredential.keyId }}</dd>
-              </div>
-              <template v-if="claims"
-                ><div>
-                  <dt>{{ t('proto.licenseCustomer') }}</dt>
-                  <dd>{{ claims.customer }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t('proto.licenseEdition') }}</dt>
-                  <dd>{{ claims.edition }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t('proto.licenseClaimedProjects') }}</dt>
-                  <dd>{{ number(claims.maxProjects) }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t('proto.licenseClaimedVersions') }}</dt>
-                  <dd>{{ number(claims.maxVersionsPerProject) }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t('proto.licenseFeatures') }}</dt>
-                  <dd>{{ claims.features.join(', ') || t('proto.licenseNone') }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t('proto.licenseIssuedAt') }}</dt>
-                  <dd>{{ date(claims.issuedAt) }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t('proto.licenseNotBefore') }}</dt>
-                  <dd>{{ date(claims.notBefore) }}</dd>
-                </div>
-                <div v-if="claims.trialEndsAt != null">
-                  <dt>{{ t('proto.licenseTrialEndsAt') }}</dt>
-                  <dd>{{ date(claims.trialEndsAt) }}</dd>
-                </div>
-                <div v-if="claims.maintenanceUntil != null">
-                  <dt>{{ t('proto.licenseMaintenanceUntil') }}</dt>
-                  <dd>{{ date(claims.maintenanceUntil) }}</dd>
-                </div>
-              </template>
-            </dl>
-          </help-tooltip>
         </section>
       </template>
     </template>

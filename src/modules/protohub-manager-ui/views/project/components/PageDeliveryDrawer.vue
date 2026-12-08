@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
+import type { Query } from '@/shared/api/types'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue'
 import {
@@ -16,12 +18,7 @@ import {
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { useSession } from '@/app/stores/session'
-import type {
-  PageDeliveryCandidate,
-  PageDeliveryState,
-  Project,
-  Revision,
-} from '@/modules/protohub-manager-ui/types'
+import type { PageDeliveryCandidate, Project, Revision } from '@/modules/protohub-manager-ui/types'
 import {
   deliveryStates,
   usePageDeliveries,
@@ -87,9 +84,8 @@ function leave(action: () => void) {
 function selectPage(pageId: string) {
   leave(() => state.selectPage(pageId))
 }
-function changeFilter(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
-  leave(() => state.changeFilter(value ? (value as PageDeliveryState) : undefined))
+function changeFilter(query: Query) {
+  leave(() => state.changeFilter(query))
 }
 onBeforeRouteLeave(confirmLeave)
 onBeforeRouteUpdate(confirmLeave)
@@ -131,22 +127,19 @@ watch(state.invalid, async (value) => {
       aria-modal="true"
       :aria-label="t('proto.pageDelivery')"
     >
-      <a-button
-        class="delivery-close"
-        :disabled="state.busy.value || state.unknown.value"
-        @click="leave(() => emit('close'))"
-        >{{ t('common.close') }}</a-button
-      >
       <header class="delivery-context">
-        <strong>{{ revision?.versionName }}</strong>
+        <strong
+          >{{ revision?.versionName
+          }}<help-tooltip :label="t('proto.feedbackHelp')">
+            <p>{{ t('proto.deliveryScope') }}</p>
+            <p>{{ t('proto.deliveryIndependent') }}</p>
+          </help-tooltip></strong
+        >
         <span class="muted"
           >{{ t('proto.deliveryFixed') }} · <span translate="no">{{ revision?.id }}</span></span
         >
       </header>
-      <help-tooltip :label="t('proto.feedbackHelp')">
-        <p>{{ t('proto.deliveryScope') }}</p>
-        <p>{{ t('proto.deliveryIndependent') }}</p>
-      </help-tooltip>
+
       <a-alert
         v-if="state.error.value"
         type="error"
@@ -163,23 +156,30 @@ watch(state.invalid, async (value) => {
           >{{ t('proto.deliveryBack') }}</a-button
         >
         <div v-else class="delivery-list-header">
-          <h3>{{ t('proto.deliveryList') }}</h3>
-          <label for="delivery-filter">{{ t('proto.deliveryFilter') }}</label>
-          <select
-            id="delivery-filter"
-            class="delivery-select"
-            :value="state.filter.value || ''"
+          <h3>
+            {{ t('proto.deliveryList')
+            }}<help-tooltip :label="t('proto.feedbackHelp')">{{
+              t('proto.deliveryListHint')
+            }}</help-tooltip>
+          </h3>
+          <pro-query
+            target="prototype-page-deliveries"
+            :fields="[
+              {
+                key: 'state',
+                label: 'proto.deliveryFilter',
+                type: 'select',
+                operators: ['eq', 'not', 'in', 'nin'],
+                options: deliveryStates.map((value) => ({
+                  value,
+                  label: t(`proto.deliveryState_${value}`),
+                })),
+              },
+            ]"
             :disabled="state.busy.value || state.unknown.value"
-            @change="changeFilter"
-          >
-            <option value="">{{ t('proto.deliveryAll') }}</option>
-            <option v-for="value in deliveryStates" :key="value" :value="value">
-              {{ t(`proto.deliveryState_${value}`) }}
-            </option>
-          </select>
-          <help-tooltip :label="t('proto.feedbackHelp')">{{
-            t('proto.deliveryListHint')
-          }}</help-tooltip>
+            :loading="state.loading.value"
+            @search="changeFilter"
+          />
         </div>
         <template v-if="state.selectedPageId.value">
           <a-alert

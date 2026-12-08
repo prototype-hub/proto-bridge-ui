@@ -167,12 +167,16 @@ defineExpose({ focusSelection })
         </template>
       </a-tab-pane>
       <a-tab-pane key="measure" :tab="t('proto.inspectMeasure')">
-        <help-tooltip :label="t('proto.feedbackHelp')">{{
-          t('proto.inspectPickHint')
-        }}</help-tooltip>
         <section v-for="slot in ['A', 'B'] as const" :key="slot" class="inspect-selection">
           <div>
-            <strong>{{ slot }}</strong
+            <strong
+              >{{ slot
+              }}<help-tooltip v-if="slot === 'A'" :label="t('proto.inspectHelp')"
+                >{{ t('proto.inspectPickHint') }}
+                <p>{{ t('proto.inspectKeyboardHint') }}</p>
+                <p>{{ t('proto.inspectRootHint') }}</p>
+                <p>{{ t('proto.inspectFreshnessHint') }}</p>
+              </help-tooltip></strong
             ><span class="inspect-target">{{
               tools.selections[slot]
                 ? tools.selections[slot]!.tagName +
@@ -209,11 +213,6 @@ defineExpose({ focusSelection })
           @click="emit('clear')"
           >{{ t('proto.inspectClear') }}</a-button
         >
-        <help-tooltip :label="t('proto.inspectHelp')">
-          <p>{{ t('proto.inspectKeyboardHint') }}</p>
-          <p>{{ t('proto.inspectRootHint') }}</p>
-          <p>{{ t('proto.inspectFreshnessHint') }}</p>
-        </help-tooltip>
       </a-tab-pane>
       <a-tab-pane key="styles" :tab="t('proto.inspectPageStyles')">
         <div class="inspect-style-actions">
@@ -246,6 +245,11 @@ defineExpose({ focusSelection })
             <h3>
               {{ t('proto.inspectColors') }}
               <span class="muted">{{ number(tools.summary.colors.length) }}</span>
+              <help-tooltip :label="t('proto.inspectHelp')">
+                <p>{{ t('proto.inspectRootHint') }}</p>
+                <p>{{ t('proto.inspectStylesHint') }}</p>
+                <p>{{ t('proto.inspectFreshnessHint') }}</p>
+              </help-tooltip>
             </h3>
             <p v-if="!tools.summary.colors.length" class="muted">
               {{ t('proto.inspectNoColors') }}
@@ -299,11 +303,6 @@ defineExpose({ focusSelection })
             </ul>
           </section>
         </template>
-        <help-tooltip :label="t('proto.inspectHelp')">
-          <p>{{ t('proto.inspectRootHint') }}</p>
-          <p>{{ t('proto.inspectStylesHint') }}</p>
-          <p>{{ t('proto.inspectFreshnessHint') }}</p>
-        </help-tooltip>
       </a-tab-pane>
     </a-tabs>
   </aside>

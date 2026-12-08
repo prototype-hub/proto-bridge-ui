@@ -1,3 +1,5 @@
+import type { Query, QueryTerm } from '@/shared/api/types'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { revisionAssetsApi } from '../api/revision-asset'
 import type { Revision } from '../types'
@@ -10,6 +12,7 @@ const PAGE_SIZE = 50
 
 /** Selection and downloads belong to one authorized immutable revision, never the current pointer. */
 export function useRevisionAssets(revision: Ref<Revision | undefined>, allowed: Ref<boolean>) {
+  const submittedTerms = shallowRef<QueryTerm[]>()
   const data = shallowRef<RevisionAssetPage>()
   const selection = shallowRef(new Map<string, RevisionAsset>())
   const search = ref('')
@@ -37,6 +40,7 @@ export function useRevisionAssets(revision: Ref<Revision | undefined>, allowed: 
     data.value = undefined
     selection.value = new Map()
     search.value = appliedSearch.value = ''
+    submittedTerms.value = undefined
     pageIndex.value = 0
     loading.value = false
     error.value = downloadError.value = ''
@@ -71,7 +75,13 @@ export function useRevisionAssets(revision: Ref<Revision | undefined>, allowed: 
       const result = await revisionAssetsApi.list(
         target.versionId,
         target.id,
-        { pageIndex: pageIndex.value, pageSize: PAGE_SIZE, search: appliedSearch.value },
+        {
+          pageIndex: pageIndex.value,
+          pageSize: PAGE_SIZE,
+          ...(submittedTerms.value
+            ? { terms: cloneQueryTerms(submittedTerms.value) }
+            : { search: appliedSearch.value }),
+        },
         { signal: request.signal, silent: true },
       )
       if (current !== generation || sequence !== querySequence || request.signal.aborted) return
@@ -95,8 +105,9 @@ export function useRevisionAssets(revision: Ref<Revision | undefined>, allowed: 
       if (sequence === querySequence) loading.value = false
     }
   }
-  function query() {
+  function query(input?: Query) {
     if (downloading.value) return
+    if (input) submittedTerms.value = cloneQueryTerms(input.terms || [])
     appliedSearch.value = search.value
     pageIndex.value = 0
     void load()

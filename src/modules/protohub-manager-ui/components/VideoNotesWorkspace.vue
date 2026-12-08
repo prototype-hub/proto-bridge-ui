@@ -132,13 +132,6 @@ defineExpose({ canLeave: state.canLeave, blocked: state.blocked })
   >
     <template #title
       ><div class="video-workspace-title">
-        <a-button
-          type="text"
-          :aria-label="t('common.close')"
-          :disabled="state.busy.value"
-          @click="close"
-          ><arrow-left-outlined aria-hidden="true"
-        /></a-button>
         <h2 ref="heading" tabindex="-1">{{ t('proto.videoNotes') }}</h2>
       </div></template
     >
@@ -377,7 +370,6 @@ defineExpose({ canLeave: state.canLeave, blocked: state.blocked })
               /><a-button :disabled="state.blocked.value" @click="picker?.click()">{{
                 t('proto.videoChooseFile')
               }}</a-button>
-              <p v-if="state.file.value" class="video-filename">{{ state.file.value.name }}</p>
               <help-tooltip :label="t('proto.feedbackHelp')">
                 {{
                   t(
@@ -386,8 +378,9 @@ defineExpose({ canLeave: state.canLeave, blocked: state.blocked })
                       : 'proto.videoFileHint',
                   )
                 }}
-              </help-tooltip></a-form-item
-            >
+              </help-tooltip>
+              <p v-if="state.file.value" class="video-filename">{{ state.file.value.name }}</p>
+            </a-form-item>
             <a-form-item v-if="state.mode.value === 'upload'"
               ><a-checkbox
                 v-model:checked="state.rightsConfirmed.value"

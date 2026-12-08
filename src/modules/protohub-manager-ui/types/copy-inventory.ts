@@ -1,3 +1,4 @@
+import type { QueryTerm } from '@/shared/api/types'
 import type { PageResult } from '@/shared/api/types'
 
 export interface CopyInventorySnapshot {
@@ -41,6 +42,7 @@ export type CopySourceKind =
   | 'ARIA_LABEL'
   | 'BUTTON_VALUE'
 export interface CopyInventoryQuery {
+  terms?: QueryTerm[]
   pageIndex: number
   pageSize: number
   keyword?: string

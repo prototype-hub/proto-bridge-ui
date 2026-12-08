@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
+import ActionButton from '@/shared/components/ActionButton.vue'
+import { EyeOutlined } from '@ant-design/icons-vue'
 defineOptions({ name: 'RevisionCompareView' })
 import { computed, ref, watch } from 'vue'
 import { extensions, type ComparisonToolContext } from '@/app/modules/extensions'
@@ -77,7 +79,7 @@ const commonColumns = computed(() => [
 ])
 const pageColumns = computed(() => [
   ...commonColumns.value,
-  { title: t('common.actions'), key: 'actions', width: 130, fixed: 'right' as const },
+  { title: t('common.actions'), key: 'actions', width: 80, fixed: 'right' as const },
 ])
 const pagination = (kind: 'pages' | 'files') => ({
   current: state.paging[`${kind}PageIndex`] + 1,
@@ -90,14 +92,17 @@ const pagination = (kind: 'pages' | 'files') => ({
 <template>
   <main class="comparison-view">
     <header class="comparison-toolbar">
-      <h1>{{ t('proto.compareRevisions') }}</h1>
+      <h1>
+        {{ t('proto.compareRevisions')
+        }}<help-tooltip :label="t('proto.compareMethod')">
+          <p>{{ t('proto.compareHint') }}</p>
+        </help-tooltip>
+      </h1>
       <a-button :disabled="!state.data.value || !!state.pageError.value" @click="state.copyLink">{{
         t('proto.compareCopyLink')
       }}</a-button>
     </header>
-    <help-tooltip :label="t('proto.compareMethod')">
-      <p>{{ t('proto.compareHint') }}</p>
-    </help-tooltip>
+
     <load-state
       :loading="state.loading.value && !state.data.value"
       :error="state.error.value"
@@ -163,15 +168,12 @@ const pagination = (kind: 'pages' | 'files') => ({
                       :color="colors[record.status]"
                       >{{ t(`proto.${statuses[record.status]}`) }}</a-tag
                     >
-                    <a-button
+                    <action-button
                       v-else-if="column.key === 'actions'"
-                      :aria-label="t('proto.compareOpenPage')"
-                      @click="state.selectPage(record)"
-                      ><span class="comparison-open-full">{{ t('proto.compareOpenPage') }}</span
-                      ><span class="comparison-open-short" aria-hidden="true">{{
-                        t('proto.compareOpenPageShort')
-                      }}</span></a-button
-                    >
+                      :label="t('proto.compareOpenPage')"
+                      :icon="EyeOutlined"
+                      @action="state.selectPage(record)"
+                    />
                     <template v-else>{{
                       record[column.dataIndex === 'left' ? 'left' : 'right']?.name ||
                       t('proto.compareNoSide')
@@ -253,6 +255,7 @@ const pagination = (kind: 'pages' | 'files') => ({
                   <load-state v-else :loading="state.panes[side].loading">
                     <div v-if="state.contexts.value[side]" class="comparison-workspace">
                       <prototype-workspace
+                        :member-query-history="true"
                         :context="state.contexts.value[side]!"
                         :pane="side"
                         compact
@@ -362,19 +365,8 @@ const pagination = (kind: 'pages' | 'files') => ({
 .comparison-workspace :deep(.workspace-current) {
   flex-wrap: wrap;
 }
-.comparison-open-short {
-  display: none;
-}
 .comparison-summary {
   margin-bottom: var(--space-3);
-}
-@media (width <= 640px) {
-  .comparison-open-full {
-    display: none;
-  }
-  .comparison-open-short {
-    display: inline;
-  }
 }
 @media (width <= 1000px) {
   .comparison-panes,

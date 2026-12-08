@@ -3,7 +3,7 @@ import { computed, type PropType } from 'vue'
 import { Button as AButton, Select as ASelect } from 'ant-design-vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
 import ProQuery from '@/shared/components/ProQuery.vue'
-import type { QueryField } from '@/shared/api/types'
+import type { Query, QueryField } from '@/shared/api/types'
 import { useI18n } from 'vue-i18n'
 import type { PrototypeListSort } from '@/modules/protohub-manager-ui/types'
 
@@ -14,15 +14,13 @@ defineProps({
 })
 const emit = defineEmits<{
   'update:keyword': [value: string]
-  search: []
+  search: [query: Query]
   reset: []
   sort: [value: PrototypeListSort]
   refresh: []
 }>()
 const { t } = useI18n()
-const fields: QueryField[] = [
-  { key: 'name', label: 'common.name', termType: 'like', operators: ['like'] },
-]
+const fields: QueryField[] = [{ key: 'name', label: 'common.name' }]
 const options = computed(() => [
   { value: 'createTime:desc', label: t('proto.newestFirst') },
   { value: 'createTime:asc', label: t('proto.oldestFirst') },
@@ -34,12 +32,10 @@ const options = computed(() => [
   <div class="prototype-list-toolbar panel">
     <pro-query
       class="prototype-list-filters"
-      fixed
+      target="prototype-versions"
       :fields="fields"
-      :values="{ name: keyword }"
       :loading="loading"
-      @update:values="emit('update:keyword', String($event.name ?? '').slice(0, 128))"
-      @search="$event.terms?.length ? emit('search') : emit('reset')"
+      @search="emit('search', $event)"
     />
     <div class="prototype-list-order">
       <a-select

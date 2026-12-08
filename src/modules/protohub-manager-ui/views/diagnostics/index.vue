@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 defineOptions({ name: 'PrototypeDiagnosticsView' })
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -202,12 +203,18 @@ const metrics = computed(() => {
               :data-check="name"
             >
               <div class="diagnostics-check-heading">
-                <h3 :id="`diagnostics-${name}-title`">{{ t(`proto.${titles[name]}`) }}</h3>
+                <h3 :id="`diagnostics-${name}-title`">
+                  {{ t(`proto.${titles[name]}`)
+                  }}<help-tooltip
+                    :label="t(`proto.${titles[name]}`)"
+                    :text="t(`proto.${titles[name]}Hint`)"
+                  />
+                </h3>
                 <a-tag :color="colors[data.checks[name].status]">{{
                   t(`proto.diagnosticsStatus_${data.checks[name].status}`)
                 }}</a-tag>
               </div>
-              <p class="diagnostics-hint">{{ t(`proto.${titles[name]}Hint`) }}</p>
+
               <dl v-if="metrics[name].length" class="diagnostics-metrics">
                 <div v-for="metric in metrics[name]" :key="metric.label">
                   <dt>{{ metric.label }}</dt>

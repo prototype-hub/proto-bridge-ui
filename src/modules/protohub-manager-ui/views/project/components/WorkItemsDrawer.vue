@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
+import ActionButton from '@/shared/components/ActionButton.vue'
 import { computed, nextTick, onBeforeUnmount, watch } from 'vue'
 import {
   Alert as AAlert,
@@ -11,10 +12,14 @@ import {
   Textarea as ATextarea,
   Modal,
   Pagination as APagination,
-  Popconfirm as APopconfirm,
   Select as ASelect,
 } from 'ant-design-vue'
-import { ExportOutlined, PlusOutlined } from '@ant-design/icons-vue'
+import {
+  ExportOutlined,
+  PlusOutlined,
+  EditOutlined,
+  DisconnectOutlined,
+} from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { useSession } from '@/app/stores/session'
@@ -109,7 +114,12 @@ watch(state.invalid, async (value) => {
       class="work-items stack"
     >
       <header class="work-item-context">
-        <strong>{{ version?.versionName }}</strong>
+        <strong
+          >{{ version?.versionName
+          }}<help-tooltip :label="t('proto.feedbackHelp')">
+            <p class="muted">{{ t('proto.workItemHint') }}</p>
+          </help-tooltip></strong
+        >
         <span class="muted"
           >{{ t('proto.workItemFixedRevision') }} ·
           <span translate="no">{{ revision?.id }}</span></span
@@ -125,9 +135,7 @@ watch(state.invalid, async (value) => {
         :disabled="state.busy.value || state.unknown.value || state.editing.value"
         @change="selectPage"
       />
-      <help-tooltip :label="t('proto.feedbackHelp')">
-        <p class="muted">{{ t('proto.workItemHint') }}</p>
-      </help-tooltip>
+
       <a-alert
         v-if="state.notice.value"
         class="work-item-notice"
@@ -175,8 +183,8 @@ watch(state.invalid, async (value) => {
         >
           <a-input
             id="work-item-url"
-            :aria-label="t('proto.workItemUrl')"
             v-model:value="state.form.url"
+            :aria-label="t('proto.workItemUrl')"
             type="url"
             name="workItemUrl"
             autocomplete="off"
@@ -190,8 +198,8 @@ watch(state.invalid, async (value) => {
         <a-form-item :label="t('proto.workItemNote')" name="note" html-for="work-item-note">
           <a-textarea
             id="work-item-note"
-            :aria-label="t('proto.workItemNote')"
             v-model:value="state.form.note"
+            :aria-label="t('proto.workItemNote')"
             name="workItemNote"
             autocomplete="off"
             :rows="4"
@@ -251,25 +259,20 @@ watch(state.invalid, async (value) => {
                 >{{ t('proto.updatedAt') }} · {{ new Date(row.updatedAt).toLocaleString() }}</span
               >
               <div v-if="state.canEdit.value" class="work-item-actions">
-                <a-button
-                  size="small"
+                <action-button
+                  :label="t('common.edit')"
+                  :icon="EditOutlined"
                   :disabled="state.busy.value || state.unknown.value || state.editing.value"
-                  @click="state.edit(row)"
-                  >{{ t('common.edit') }}</a-button
-                >
-                <a-popconfirm
-                  :title="t('proto.workItemRemoveConfirm')"
-                  :ok-text="t('proto.workItemRemove')"
-                  :cancel-text="t('common.cancel')"
+                  @action="state.edit(row)"
+                />
+                <action-button
+                  :label="t('proto.workItemRemove')"
+                  :icon="DisconnectOutlined"
+                  danger
+                  :confirm="t('proto.workItemRemoveConfirm')"
                   :disabled="state.busy.value || state.unknown.value || state.editing.value"
-                  @confirm="state.remove(row)"
-                  ><a-button
-                    size="small"
-                    danger
-                    :disabled="state.busy.value || state.unknown.value || state.editing.value"
-                    >{{ t('proto.workItemRemove') }}</a-button
-                  ></a-popconfirm
-                >
+                  @action="state.remove(row)"
+                />
               </div>
             </div>
           </li>

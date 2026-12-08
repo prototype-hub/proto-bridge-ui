@@ -104,13 +104,13 @@ watch(
     <template #actions
       ><router-link :to="projectsLocation" class="statistics-project-link">{{
         t('proto.statisticsBrowseProjects')
-      }}</router-link></template
+      }}</router-link
+      ><help-tooltip :label="t('proto.feedbackHelp')">{{
+        t('proto.statisticsScope')
+      }}</help-tooltip></template
     >
     <div class="statistics-controls">
       <div>
-        <help-tooltip :label="t('proto.feedbackHelp')">{{
-          t('proto.statisticsScope')
-        }}</help-tooltip>
         <p v-if="data" class="statistics-range">
           {{ dateLabel(data.fromDate) }} – {{ dateLabel(data.toDate) }} · {{ data.timeZone }}
         </p>
@@ -170,14 +170,20 @@ watch(
     <template v-else-if="data">
       <dl class="statistics-metrics panel">
         <div v-for="metric in metrics" :key="metric.key">
-          <dt>{{ metric.label }}</dt>
+          <dt>
+            {{ metric.label
+            }}<help-tooltip
+              v-if="metric.value !== null"
+              :label="metric.label"
+              :text="metric.hint"
+            />
+          </dt>
           <dd>
             {{
               metric.value === null ? t('proto.statisticsNotAuthorized') : numberLabel(metric.value)
             }}
           </dd>
           <p v-if="metric.value === null">{{ t('proto.statisticsPermissionHint') }}</p>
-          <help-tooltip v-else :label="metric.label" :text="metric.hint" />
         </div>
       </dl>
       <section v-if="data.projectCount === 0" class="panel statistics-empty">
@@ -189,10 +195,12 @@ watch(
         <section class="panel statistics-trend" aria-labelledby="statistics-trend-title">
           <header class="statistics-section-header">
             <div>
-              <h2 id="statistics-trend-title">{{ t('proto.statisticsTrend') }}</h2>
-              <help-tooltip :label="t('proto.feedbackHelp')">{{
-                t('proto.statisticsManagedScope')
-              }}</help-tooltip>
+              <h2 id="statistics-trend-title">
+                {{ t('proto.statisticsTrend')
+                }}<help-tooltip :label="t('proto.feedbackHelp')">{{
+                  t('proto.statisticsManagedScope')
+                }}</help-tooltip>
+              </h2>
             </div>
             <strong v-if="data.visits !== null" class="statistics-total">{{
               t('proto.statisticsTotal', { count: numberLabel(data.visits) })
@@ -209,10 +217,12 @@ watch(
         <section class="panel statistics-ranking" aria-labelledby="statistics-ranking-title">
           <header class="statistics-section-header">
             <div>
-              <h2 id="statistics-ranking-title">{{ t('proto.statisticsRanking') }}</h2>
-              <help-tooltip :label="t('proto.feedbackHelp')">{{
-                t('proto.statisticsRankingScope')
-              }}</help-tooltip>
+              <h2 id="statistics-ranking-title">
+                {{ t('proto.statisticsRanking')
+                }}<help-tooltip :label="t('proto.feedbackHelp')">{{
+                  t('proto.statisticsRankingScope')
+                }}</help-tooltip>
+              </h2>
             </div>
           </header>
           <p v-if="data.ranking === null" class="statistics-permission">
@@ -256,13 +266,14 @@ watch(
         </section>
       </div>
       <footer class="statistics-notes">
-        <p>{{ t('proto.statisticsCollectedSince', { date: collectedLabel }) }}</p>
-        <details>
-          <summary>{{ t('proto.statisticsAbout') }}</summary>
-          <p>{{ t('proto.statisticsDefinition') }}</p>
-          <p>{{ t('proto.statisticsRetention', { days: data.retentionDays }) }}</p>
-          <p>{{ t('proto.statisticsBestEffort') }}</p>
-        </details>
+        <p>
+          {{ t('proto.statisticsCollectedSince', { date: collectedLabel })
+          }}<help-tooltip :label="t('proto.statisticsAbout')">
+            <p>{{ t('proto.statisticsDefinition') }}</p>
+            <p>{{ t('proto.statisticsRetention', { days: data.retentionDays }) }}</p>
+            <p>{{ t('proto.statisticsBestEffort') }}</p>
+          </help-tooltip>
+        </p>
       </footer>
     </template>
   </page-container>

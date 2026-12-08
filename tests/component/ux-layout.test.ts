@@ -113,10 +113,9 @@ async function listPage(
   await flushPromises()
   return { wrapper, router, detail: () => detail }
 }
-it('reuses the framework condition row and submits a literal name only on explicit search', async () => {
+it('reuses the grouped condition row and submits recursive terms only on explicit search', async () => {
   const keyword = ref('')
   const search = vi.fn()
-  const reset = vi.fn()
   const wrapper = mount(
     defineComponent({
       setup() {
@@ -128,7 +127,6 @@ it('reuses the framework condition row and submits a literal name only on explic
               keyword.value = value
             },
             onSearch: search,
-            onReset: reset,
           })
       },
     }),
@@ -140,17 +138,20 @@ it('reuses the framework condition row and submits a literal name only on explic
   expect(wrapper.find('.query-remove-condition').exists()).toBe(false)
   const input = wrapper.get('input.query-value')
   await input.setValue('  100%_中文  ')
-  expect(keyword.value).toBe('  100%_中文  ')
+  expect(keyword.value).toBe('')
   expect(search).not.toHaveBeenCalled()
   await input.trigger('keydown', { key: 'Enter', keyCode: 13 })
   expect(search).toHaveBeenCalledTimes(1)
+  expect(search).toHaveBeenLastCalledWith({
+    terms: [{ column: 'name', termType: 'like', value: '%  100%_中文  %' }],
+  })
   await input.setValue('x'.repeat(129))
-  expect(keyword.value).toHaveLength(128)
+  expect(search).toHaveBeenCalledTimes(1)
   const resetButton = wrapper
     .findAll('button')
     .find((button) => button.text().replace(/\s/g, '') === '重置')!
   await resetButton.trigger('click')
-  expect(reset).toHaveBeenCalledOnce()
+  expect(search).toHaveBeenLastCalledWith({ terms: [] })
 })
 it('defaults the recycle page to deleted projects without creation or the old detail mode toggle', async () => {
   const { wrapper } = await listPage()

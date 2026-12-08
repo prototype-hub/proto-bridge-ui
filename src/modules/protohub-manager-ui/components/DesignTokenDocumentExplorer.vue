@@ -1,17 +1,19 @@
 <script setup lang="ts">
 import ProQuery from '@/shared/components/ProQuery.vue'
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
+import { compileQueryPredicate, type LocalQueryField } from '@/shared/utils/query-evaluator'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { Button as AButton, Select as ASelect, Pagination as APagination } from 'ant-design-vue'
-import type { QueryField, QueryOption } from '@/shared/api/types'
+import {
+  Button as AButton,
+  Select as ASelect,
+  Pagination as APagination,
+  Alert as AAlert,
+} from 'ant-design-vue'
+import type { Query, QueryTerm, QueryField, QueryOption } from '@/shared/api/types'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import DesignTokenIssues from './DesignTokenIssues.vue'
-import {
-  filterDesignTokens,
-  tokenJson,
-  tokenPathKey,
-  tokenPathLabel,
-} from '../utils/design-token-package'
+import { tokenJson, tokenPathKey, tokenPathLabel } from '../utils/design-token-package'
 import type { DesignTokenDocument } from '../types/design-token-package'
 
 const props = defineProps<{
@@ -19,6 +21,7 @@ const props = defineProps<{
   loading?: boolean
   preview?: boolean
   disabled?: boolean
+  history?: boolean
 }>()
 const emit = defineEmits<{ inputs: [value: Record<string, string>] }>()
 const { t } = useI18n()
@@ -28,7 +31,30 @@ const page = ref(1),
   mobileDetail = ref(false)
 const detailHeading = ref<HTMLElement>(),
   resultsHeading = ref<HTMLElement>()
-const filtered = computed(() => filterDesignTokens(props.document, query))
+const matches = ref<ReturnType<typeof compileQueryPredicate>>(() => true)
+const queryError = ref('')
+const groupNodes = computed(() => {
+  function flatten(nodes: GroupNode[]): GroupNode[] {
+    return nodes.flatMap((node) => [node, ...flatten(node.children)])
+  }
+  return flatten(groupTree.value)
+})
+const filtered = computed(() =>
+  props.document.tokens.filter((token) =>
+    matches.value({
+      keyword: `${token.name} ${token.path.join('/')} ${token.path.join('.')} ${token.type || ''}`,
+      group: groupNodes.value
+        .filter((group) => group.path.every((part, index) => token.path[index] === part))
+        .map((group) => group.value),
+      set: props.document.sets
+        .filter((set) =>
+          set.tokenPaths.some((path) => tokenPathKey(path) === tokenPathKey(token.path)),
+        )
+        .map((set) => set.name),
+      type: token.type,
+    }),
+  ),
+)
 const visible = computed(() => filtered.value.slice((page.value - 1) * 25, page.value * 25))
 const selected = computed(() =>
   props.document.tokens.find((item) => item.pointer === selectedPointer.value),
@@ -38,12 +64,17 @@ const selectedGroup = computed(() =>
 )
 const selectedSet = computed(() => props.document.sets.find((item) => item.name === query.set))
 const typeOptions = computed(() => [
-  { value: '*', label: t('proto.tokenAllTypes') },
   ...[...new Set(props.document.tokens.map((item) => item.type || ''))]
     .sort()
     .map((type) => ({ value: type, label: type || t('proto.tokenUnknownType') })),
 ])
-type GroupNode = { title: string; value: string; key: string; children: GroupNode[] }
+type GroupNode = {
+  path: string[]
+  title: string
+  value: string
+  key: string
+  children: GroupNode[]
+}
 const groupTree = computed(() => {
   const nodes = new Map<string, GroupNode>(),
     roots: GroupNode[] = []
@@ -51,7 +82,13 @@ const groupTree = computed(() => {
     const key = tokenPathKey(path),
       existing = nodes.get(key)
     if (existing) return existing
-    const node: GroupNode = { title: tokenPathLabel(path) || '/', value: key, key, children: [] }
+    const node: GroupNode = {
+      path,
+      title: tokenPathLabel(path) || '/',
+      value: key,
+      key,
+      children: [],
+    }
     nodes.set(key, node)
     if (path.length > 1) ensure(path.slice(0, -1)).children.push(node)
     else roots.push(node)
@@ -61,7 +98,6 @@ const groupTree = computed(() => {
   return roots
 })
 const setOptions = computed(() => [
-  { value: '', label: t('proto.tokenAllSets') },
   ...props.document.sets.map((set) => ({ value: set.name, label: set.name })),
 ])
 const queryFields = computed<QueryField[]>(() => {
@@ -79,7 +115,7 @@ const queryFields = computed<QueryField[]>(() => {
       label: 'proto.tokenGroups',
       type: 'treeSelect',
       termType: 'eq',
-      operators: ['eq'],
+      operators: ['eq', 'not', 'in', 'nin'],
       options: groups(groupTree.value),
     },
     ...(props.document.sets.length
@@ -89,7 +125,7 @@ const queryFields = computed<QueryField[]>(() => {
             label: 'proto.tokenSets',
             type: 'select' as const,
             termType: 'eq',
-            operators: ['eq'],
+            operators: ['eq', 'not', 'in', 'nin'],
             options: setOptions.value,
           },
         ]
@@ -99,8 +135,8 @@ const queryFields = computed<QueryField[]>(() => {
       label: 'proto.tokenType',
       type: 'select',
       termType: 'eq',
-      operators: ['eq'],
-      options: typeOptions.value,
+      options: typeOptions.value.filter((option) => option.value),
+      operators: ['eq', 'not', 'in', 'nin', 'isnull', 'notnull'],
     },
   ]
 })
@@ -154,11 +190,45 @@ function canFollow(path: string[] | null) {
     !!path && props.document.tokens.some((item) => tokenPathKey(item.path) === tokenPathKey(path))
   )
 }
-function applyQuery(values: Record<string, unknown>) {
-  query.keyword = String(values.keyword ?? '').slice(0, 160)
-  query.group = String(values.group ?? '')
-  query.set = String(values.set ?? '')
-  query.type = String(values.type ?? '*')
+function applyQuery(input: Query) {
+  page.value = 1
+  queryError.value = ''
+  const fields: Record<string, LocalQueryField> = {
+    keyword: { type: 'text', operators: ['like'], maxLength: 160 },
+    group: {
+      type: 'select',
+      operators: ['eq', 'not', 'in', 'nin'],
+      values: groupNodes.value.map((node) => node.value),
+      membership: true,
+    },
+    set: {
+      type: 'select',
+      operators: ['eq', 'not', 'in', 'nin'],
+      values: props.document.sets.map((set) => set.name),
+      membership: true,
+    },
+    type: { type: 'text', operators: ['eq', 'not', 'in', 'nin', 'isnull', 'notnull'] },
+  }
+  try {
+    matches.value = compileQueryPredicate(input.terms, fields)
+  } catch {
+    matches.value = () => false
+    queryError.value = t('common.invalid')
+  }
+  // Metadata is shown only for one explicitly included group or set; it never drives filtering.
+  function selected(rows: QueryTerm[], column: string): string[] {
+    return rows.flatMap((term) =>
+      term.terms
+        ? selected(term.terms, column)
+        : term.column === column && term.termType === 'eq' && typeof term.value === 'string'
+          ? [term.value]
+          : [],
+    )
+  }
+  const groups = selected(input.terms || [], 'group'),
+    sets = selected(input.terms || [], 'set')
+  query.group = groups.length === 1 ? groups[0]! : ''
+  query.set = sets.length === 1 ? sets[0]! : ''
 }
 </script>
 <template>
@@ -178,7 +248,19 @@ function applyQuery(values: Record<string, unknown>) {
       :aria-label="t('proto.tokenPreviewContext')"
     >
       <label v-for="modifier in document.modifiers" :key="modifier.name">
-        <span>{{ t('proto.tokenContext', { name: modifier.name }) }}</span>
+        <span
+          >{{ t('proto.tokenContext', { name: modifier.name })
+          }}<help-tooltip :label="t('proto.tokenContext', { name: modifier.name })"
+            ><p>
+              {{
+                modifier.defaultContext === null
+                  ? t('proto.tokenNoDefault')
+                  : t('proto.tokenDefaultContext', { context: modifier.defaultContext })
+              }}
+            </p>
+            <p v-if="modifier.description">{{ modifier.description }}</p></help-tooltip
+          ></span
+        >
         <a-select
           :value="
             Object.hasOwn(document.inputs, modifier.name)
@@ -191,12 +273,6 @@ function applyQuery(values: Record<string, unknown>) {
           :disabled="preview || loading || disabled"
           @change="context(modifier.name, $event)"
         />
-        <small>{{
-          modifier.defaultContext === null
-            ? t('proto.tokenNoDefault')
-            : t('proto.tokenDefaultContext', { context: modifier.defaultContext })
-        }}</small>
-        <span v-if="modifier.description" class="token-muted">{{ modifier.description }}</span>
       </label>
     </section>
     <design-token-issues
@@ -207,12 +283,14 @@ function applyQuery(values: Record<string, unknown>) {
       <section class="token-results-pane">
         <pro-query
           :get-popup-container="popupContainer"
-          fixed
+          target="prototype-design-tokens"
+          :history="!!history"
+          :loading="loading"
+          :disabled="disabled"
           :fields="queryFields"
-          :values="query"
-          @update:values="applyQuery"
-          @search="() => {}"
+          @search="applyQuery"
         />
+        <a-alert v-if="queryError" type="error" :message="queryError" show-icon />
         <details v-if="selectedGroup || selectedSet" class="token-group-info">
           <summary>
             {{ selectedGroup ? tokenPathLabel(selectedGroup.path) || '/' : selectedSet?.name }}

@@ -730,6 +730,7 @@ function locateAnchor(anchor: ReviewAnchor) {
         <prototype-workspace
           v-if="data"
           ref="workspace"
+          :member-query-history="true"
           :context="data"
           :anchor-epoch="feedback.anchorEpoch.value"
           @page-change="selectedPage = $event"

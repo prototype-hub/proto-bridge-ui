@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CloseOutlined } from '@ant-design/icons-vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import {
@@ -261,7 +262,9 @@ defineExpose({ canLeave })
             <h1 id="demo-heading" ref="heading" tabindex="-1">{{ t('proto.demoScripts') }}</h1>
             <p>{{ scope.context.title }} · {{ scope.context.versionName }}</p>
           </div>
-          <a-button :aria-label="t('proto.demoClose')" @click="close">×</a-button>
+          <a-button class="dialog-close" :aria-label="t('proto.demoClose')" @click="close"
+            ><close-outlined aria-hidden="true"
+          /></a-button>
         </header>
         <div class="demo-status" aria-live="polite">
           <a-alert v-if="state.error.value" type="error" show-icon :message="state.error.value" />

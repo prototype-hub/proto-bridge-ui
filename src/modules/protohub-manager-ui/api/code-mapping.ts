@@ -1,5 +1,5 @@
 import { request } from '@/shared/api/client'
-import type { PageResult, RequestOptions } from '@/shared/api/types'
+import type { PageResult, QueryTerm, RequestOptions } from '@/shared/api/types'
 import type {
   CodeMappingTarget,
   CodeMappingCard,
@@ -16,7 +16,7 @@ const base = (target: CodeMappingTarget) =>
 export const codeMappingApi = {
   query: async (
     target: CodeMappingTarget,
-    input: { keyword?: string; pageIndex: number; pageSize: number },
+    input: { keyword?: string; terms?: QueryTerm[]; pageIndex: number; pageSize: number },
     options?: RequestOptions,
   ) =>
     (await request.post<PageResult<CodeMappingCard>>(`${base(target)}/_query`, input, options))

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import {
   Modal as AModal,
   Form as AForm,
@@ -55,8 +56,13 @@ watch(
       layout="vertical"
       @submit.prevent="emit('verify')"
     >
-      <p class="copy-hint">{{ t('proto.sharePasswordCopyHint') }}</p>
-      <a-form-item name="password" :label="t('proto.password')">
+      <a-form-item name="password"
+        ><template #label
+          >{{ t('proto.password')
+          }}<help-tooltip :label="t('proto.password')">{{
+            t('proto.sharePasswordCopyHint')
+          }}</help-tooltip></template
+        >
         <a-input-password
           :value="props.password"
           autocomplete="off"
@@ -69,14 +75,16 @@ watch(
       }}</a-button>
     </a-form>
     <div v-else ref="copyResult" class="stack">
-      <p class="copy-hint">{{ t('proto.shareCopyReadyHint') }}</p>
       <a-textarea
         :value="content"
         :aria-label="t('proto.shareCopyContent')"
         readonly
         :auto-size="{ minRows: 2, maxRows: 6 }"
       />
-      <a-button type="primary" @click="emit('copy', $event)">{{ t('common.copy') }}</a-button>
+      <div class="help-inline">
+        <a-button type="primary" @click="emit('copy', $event)">{{ t('common.copy') }}</a-button
+        ><help-tooltip :label="t('proto.shareCopyContent')" :text="t('proto.shareCopyReadyHint')" />
+      </div>
     </div>
     <a
       v-if="link"

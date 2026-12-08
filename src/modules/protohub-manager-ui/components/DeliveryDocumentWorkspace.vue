@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import { CloseOutlined } from '@ant-design/icons-vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
+import ProQuery from '@/shared/components/ProQuery.vue'
+import type { Query } from '@/shared/api/types'
+import { compileQueryPredicate } from '@/shared/utils/query-evaluator'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -33,8 +37,20 @@ const scope = computed(() =>
 )
 const state = useDeliveryDocument(scope, locale)
 const root = ref<HTMLElement>(),
-  step = ref(0),
-  search = ref('')
+  step = ref(0)
+const pageMatches = ref<ReturnType<typeof compileQueryPredicate>>(() => true)
+const pageQueryError = ref('')
+function searchPages(input: Query) {
+  pageQueryError.value = ''
+  try {
+    pageMatches.value = compileQueryPredicate(input.terms, {
+      keyword: { type: 'text', operators: ['like'] },
+    })
+  } catch {
+    pageMatches.value = () => false
+    pageQueryError.value = t('common.invalid')
+  }
+}
 const [modal, ModalContextHolder] = Modal.useModal()
 const steps = ['documentSources', 'documentEdit', 'documentPreview'] as const
 const sourceKinds = ['descriptions', 'materials', 'images', 'checks'] as const
@@ -44,9 +60,7 @@ const selectedSources = computed(() =>
   ),
 )
 const filteredPages = computed(() =>
-  state.pages.value.filter((page) =>
-    `${page.name} ${page.path}`.toLocaleLowerCase().includes(search.value.toLocaleLowerCase()),
-  ),
+  state.pages.value.filter((page) => pageMatches.value({ keyword: `${page.name} ${page.path}` })),
 )
 const activeName = computed(
   () => state.pages.value.find((page) => page.pageId === state.selectedId.value)?.name || '',
@@ -211,7 +225,9 @@ defineExpose({ canLeave })
             }}
           </p>
         </div>
-        <a-button :aria-label="t('proto.documentClose')" @click="close">×</a-button>
+        <a-button class="dialog-close" :aria-label="t('proto.documentClose')" @click="close"
+          ><close-outlined aria-hidden="true"
+        /></a-button>
       </header>
       <nav class="document-steps" :aria-label="t('proto.deliveryDocument')">
         <button
@@ -309,14 +325,15 @@ defineExpose({ canLeave })
               </div>
             </li>
           </ol>
-          <template v-if="step === 0"
-            ><label for="document-page-search">{{ t('proto.documentAddPage') }}</label
-            ><input
-              id="document-page-search"
-              v-model="search"
-              type="search"
-              :placeholder="t('proto.documentFindPages')"
+          <template v-if="step === 0">
+            <h3>{{ t('proto.documentAddPage') }}</h3>
+            <pro-query
+              target="prototype-document-pages"
+              :fields="[{ key: 'keyword', label: 'proto.documentFindPages', operators: ['like'] }]"
+              :disabled="state.busy.value"
+              @search="searchPages"
             />
+            <a-alert v-if="pageQueryError" type="error" :message="pageQueryError" show-icon />
             <ul class="document-available-pages">
               <li v-for="page in filteredPages" :key="page.pageId">
                 <label
@@ -420,10 +437,13 @@ defineExpose({ canLeave })
                 />
               </fieldset>
               <fieldset :disabled="state.busy.value || state.loading.value">
-                <legend>{{ t('proto.documentImages') }}</legend>
-                <help-tooltip :label="t('proto.feedbackHelp')">{{
-                  t('proto.documentImageHint')
-                }}</help-tooltip>
+                <legend>
+                  {{ t('proto.documentImages')
+                  }}<help-tooltip :label="t('proto.feedbackHelp')">{{
+                    t('proto.documentImageHint')
+                  }}</help-tooltip>
+                </legend>
+
                 <div v-for="row in imageMaterials" :key="row.id">
                   <label class="document-source"
                     ><input

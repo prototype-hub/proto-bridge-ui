@@ -1,6 +1,7 @@
 export const projectOrganizationLocales = {
   zh: {
     favorites: '我的收藏',
+    notFavorites: '未收藏',
     favorite: '收藏项目',
     unfavorite: '取消收藏',
     organizationActive: '活动项目',
@@ -45,6 +46,7 @@ export const projectOrganizationLocales = {
   },
   en: {
     favorites: 'My favorites',
+    notFavorites: 'Not favorited',
     favorite: 'Favorite project',
     unfavorite: 'Remove favorite',
     organizationActive: 'Active projects',

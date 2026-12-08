@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, ref, toRef, watch, onScopeDispose } from 'vue'
 import dayjs, { type Dayjs } from 'dayjs'
 import {
@@ -145,27 +146,38 @@ onScopeDispose(() => confirmation?.destroy())
         t(share?.revisionMode === 'latest' ? 'proto.shareLatest' : 'proto.shareFixed')
       }}</a-tag>
     </div>
-    <a-alert class="share-edit-hint" type="info" show-icon :message="t('proto.shareEditHint')" />
-    <a-form-item v-if="downloadOption" :label="t('proto.allowDownload')">
+
+    <a-form-item v-if="downloadOption"
+      ><template #label
+        >{{ t('proto.allowDownload')
+        }}<help-tooltip :label="t('proto.allowDownload')">{{
+          t('proto.allowDownloadHint')
+        }}</help-tooltip></template
+      >
       <a-switch
         v-model:checked="allowDownload"
         :aria-label="t('proto.allowDownload')"
         :disabled="busy || conflict"
       />
-      <p class="muted">{{ t('proto.allowDownloadHint') }}</p>
     </a-form-item>
-    <h3>{{ t('proto.shareRevisionMode') }}</h3>
+    <h3>
+      {{ t('proto.shareRevisionMode')
+      }}<help-tooltip :label="t('proto.shareRevisionMode')" :text="t('proto.shareEditHint')" />
+    </h3>
     <a-form-item name="description" :label="t('proto.shareDescription')">
       <a-textarea v-model:value="description" :maxlength="2000" :rows="2" show-count />
     </a-form-item>
-    <a-form-item name="mode" :label="t('proto.shareRevisionMode')">
+    <a-form-item name="mode"
+      ><template #label
+        >{{ t('proto.shareRevisionMode')
+        }}<help-tooltip :label="t('proto.shareRevisionMode')">
+          {{ t(mode === 'fixed' ? 'proto.shareFixedEditHint' : 'proto.shareLatestHint') }}
+        </help-tooltip></template
+      >
       <a-radio-group v-model:value="mode"
         ><a-radio-button value="fixed">{{ t('proto.shareFixed') }}</a-radio-button
         ><a-radio-button value="latest">{{ t('proto.shareLatest') }}</a-radio-button></a-radio-group
       >
-      <p class="share-edit-help">
-        {{ t(mode === 'fixed' ? 'proto.shareFixedEditHint' : 'proto.shareLatestHint') }}
-      </p>
     </a-form-item>
     <a-form-item
       v-if="mode === 'fixed'"
@@ -188,14 +200,19 @@ onScopeDispose(() => confirmation?.destroy())
       >
     </a-form-item>
     <h3>{{ t('proto.shareAccessTitle') }}</h3>
-    <a-form-item name="expires" :label="t('proto.expiresAt')">
+    <a-form-item name="expires"
+      ><template #label
+        >{{ t('proto.expiresAt')
+        }}<help-tooltip :label="t('proto.expiresAt')">{{
+          t('proto.shareExpiryHint')
+        }}</help-tooltip></template
+      >
       <a-date-picker
         v-model:value="expires"
         show-time
         :disabled-date="(date) => date.endOf('day').valueOf() < Date.now()"
         class="share-edit-expiry"
       />
-      <p class="share-edit-help">{{ t('proto.shareExpiryHint') }}</p>
     </a-form-item>
     <a-form-item name="passwordAction" :label="t('proto.passwordPolicy')">
       <a-select
