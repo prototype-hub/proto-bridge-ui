@@ -71,6 +71,31 @@ it('keeps mounted project state and query unchanged while organization recovery 
   expect(fetcher).toHaveBeenCalledTimes(2)
 })
 
+it('keeps a cloned recursive query through paging and sorting without flattening it to a keyword', async () => {
+  const fetcher = vi.fn(async () => pageResult(['match'], 45))
+  const { list } = renderList(fetcher)
+  const query = {
+    terms: [
+      { terms: [{ column: 'name', termType: 'eq', value: 'one' }] },
+      { type: 'or' as const, terms: [{ column: 'name', termType: 'eq', value: 'two' }] },
+    ],
+  }
+  await list.search(query)
+  query.terms[0]!.terms[0]!.value = 'changed draft'
+  await list.page(2, 20)
+  await list.changeSort('name:asc')
+  for (const [input] of fetcher.mock.calls as unknown as [PrototypeListQuery][]) {
+    expect(input.keyword).toBeUndefined()
+    expect(input.terms).toEqual([
+      { terms: [{ column: 'name', termType: 'eq', value: 'one' }] },
+      { type: 'or', terms: [{ column: 'name', termType: 'eq', value: 'two' }] },
+    ])
+  }
+  list.resetScope()
+  await list.resource.load()
+  expect((fetcher.mock.calls.at(-1) as unknown as [PrototypeListQuery])[0].terms).toBeUndefined()
+})
+
 it('submits trimmed literal names only on search, resetting page and preserving the selected sort', async () => {
   const fetcher = vi.fn<
     (query: PrototypeListQuery, options: RequestOptions) => Promise<PageResult<string>>

@@ -10,6 +10,7 @@ import {
   cloneQueryTerms,
   createQueryGroups,
   defaultOperator,
+  editableQueryTerms,
   normalizeQueryTerms,
 } from '@/shared/utils/query-model'
 import type { Query, QueryDraft, QueryDraftTerm, QueryField } from '@/shared/api/types'
@@ -20,6 +21,8 @@ const props = defineProps({
   values: { type: Object as PropType<Record<string, unknown>>, default: undefined },
   loading: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
+  history: { type: Boolean, default: true },
+  defaultTerms: { type: Array as PropType<QueryDraftTerm[]>, default: undefined },
   getPopupContainer: {
     type: Function as PropType<(trigger: HTMLElement) => HTMLElement>,
     default: undefined,
@@ -32,11 +35,15 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 const expanded = ref(false)
+const blocked = computed(() => props.disabled || props.loading)
 const root = ref<HTMLElement>()
 defineExpose({
   focus: () => root.value?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus(),
+  applyQuery,
 })
-const terms = ref<QueryDraftTerm[]>(createQueryGroups(props.fields))
+const initialTerms = () =>
+  props.defaultTerms ? cloneQueryTerms(props.defaultTerms) : createQueryGroups(props.fields)
+const terms = ref<QueryDraftTerm[]>(initialTerms())
 const fixedValues = ref<Record<string, unknown>>({})
 watch(
   () => props.values,
@@ -82,27 +89,33 @@ const hiddenCount = computed(
       .filter(filled).length,
 )
 function search() {
-  if (props.disabled) return
+  if (blocked.value) return
   emit('search', {
     terms: normalizeQueryTerms(props.fixed ? fixedTerms.value : terms.value, props.fields, 'draft'),
   })
 }
 function reset() {
-  if (props.disabled) return
+  if (blocked.value) return
   // Clear consumer-owned results before values change; retain the existing empty-query search event.
   emit('reset')
   if (props.fixed) {
     fixedValues.value = {}
     emit('update:values', {})
   }
-  terms.value = createQueryGroups(props.fields)
+  terms.value = initialTerms()
   expanded.value = false
-  emit('search', { terms: [] })
+  emit('search', {
+    terms: props.defaultTerms ? normalizeQueryTerms(terms.value, props.fields, 'draft') : [],
+  })
 }
 function apply(query: QueryDraft) {
+  if (blocked.value) return
   terms.value = query.terms.length ? cloneQueryTerms(query.terms) : createQueryGroups(props.fields)
   expanded.value = true
   search()
+}
+function applyQuery(query: Query) {
+  apply({ version: 1, terms: editableQueryTerms(query.terms || [], props.fields) })
 }
 </script>
 <template>
@@ -115,7 +128,7 @@ function apply(query: QueryDraft) {
         :term="term"
         :fields="fields"
         :path="[0, index]"
-        :disabled="disabled"
+        :disabled="blocked"
         :get-popup-container="getPopupContainer"
         compact
         fixed
@@ -128,15 +141,16 @@ function apply(query: QueryDraft) {
             :change="(value: unknown) => changeFixed(index, { ...term, value })" /></template
       ></query-row>
       <div class="query-footer-actions">
-        <a-button type="primary" :disabled="disabled" :loading="loading" @click="search">{{
+        <a-button type="primary" :disabled="blocked" :loading="loading" @click="search">{{
           t('common.search')
         }}</a-button>
-        <a-button :disabled="disabled" @click="reset">{{ t('system.reset') }}</a-button>
+        <a-button :disabled="blocked" @click="reset">{{ t('system.reset') }}</a-button>
         <a-button
           v-if="fields.length > 1"
           type="link"
           class="query-toggle"
           :aria-expanded="expanded"
+          :disabled="blocked"
           :aria-label="t(expanded ? 'system.collapseQueryFilters' : 'system.moreQueryFilters')"
           @click="expanded = !expanded"
         >
@@ -154,23 +168,33 @@ function apply(query: QueryDraft) {
         v-model:terms="terms"
         :fields="fields"
         :expanded="expanded"
+        :disabled="blocked"
+        :get-popup-container="getPopupContainer"
         @search="search"
       />
       <div class="query-footer">
         <div class="query-footer-actions">
-          <a-button @click="reset">{{ t('system.reset') }}</a-button>
+          <a-button :disabled="blocked" @click="reset">{{ t('system.reset') }}</a-button>
           <query-history
+            v-if="history"
             :query="currentQuery"
             :fields="fields"
             :target="target"
+            :disabled="blocked"
+            :loading="loading"
+            :get-popup-container="getPopupContainer"
             @search="search"
             @apply="apply"
           />
+          <a-button v-else type="primary" :disabled="blocked" :loading="loading" @click="search">{{
+            t('system.searchQuery')
+          }}</a-button>
         </div>
         <a-button
           class="query-toggle"
           type="link"
           :aria-expanded="expanded"
+          :disabled="blocked"
           :aria-label="t(expanded ? 'system.collapseQueryFilters' : 'system.moreQueryFilters')"
           @click="expanded = !expanded"
         >

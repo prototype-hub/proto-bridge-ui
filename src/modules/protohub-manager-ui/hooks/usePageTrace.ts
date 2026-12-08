@@ -1,3 +1,5 @@
+import type { Query, QueryTerm } from '@/shared/api/types'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { usePermissions } from '@/shared/auth/provider'
 import { token } from '@/shared/auth/token'
@@ -13,6 +15,7 @@ import { pageTraceApi as api } from '../api/page-trace'
 import { traceSourceKinds } from '../types/page-trace'
 import type {
   TraceScope,
+  TraceEntriesPage,
   TraceTarget,
   PageRelation,
   PageRelationDraft,
@@ -26,7 +29,6 @@ import type {
   TraceSourceRef,
   ResolvedTraceSource,
   TraceDelete,
-  TraceEntry,
 } from '../types/page-trace'
 type Operation =
   | {
@@ -88,12 +90,13 @@ export function usePageTrace(scope: Ref<TraceScope | undefined>) {
         })
       : [],
   )
+  const submittedTerms = shallowRef<QueryTerm[]>()
   const pageId = ref('')
   const page = computed(() => pages.value.find((row) => row.pageId === pageId.value))
   const relations = shallowRef<PageResult<PageRelation>>()
   const decisions = shallowRef<PageResult<TraceDecision>>()
   const context = shallowRef<TraceContext>()
-  const entries = shallowRef<PageResult<TraceEntry>>()
+  const entries = shallowRef<TraceEntriesPage>()
   const sourceCandidates = shallowRef<PageResult<TraceSourceCandidate>>()
   const sourceDetail = shallowRef<TraceSourceDetail>()
   const sourceKind = ref<TraceSourceKind>('work-item'),
@@ -165,6 +168,7 @@ export function usePageTrace(scope: Ref<TraceScope | undefined>) {
     loading.value = busy.value = sourceLoading.value = denied.value = false
     error.value = notice.value = ''
     pageId.value = ''
+    submittedTerms.value = undefined
     relationIndex.value = decisionIndex.value = sourceIndex.value = entryIndex.value = 0
     clearEditor()
   }
@@ -266,8 +270,9 @@ export function usePageTrace(scope: Ref<TraceScope | undefined>) {
           selected,
           {
             pageId: selectedPage,
-            direction: direction.value,
-            keyword: appliedKeyword.value || undefined,
+            ...(submittedTerms.value
+              ? { terms: cloneQueryTerms(submittedTerms.value) }
+              : { direction: direction.value, keyword: appliedKeyword.value || undefined }),
             pageIndex: relationIndex.value,
             pageSize: 20,
           },
@@ -289,6 +294,11 @@ export function usePageTrace(scope: Ref<TraceScope | undefined>) {
       relations.value = r
       context.value = c
       decisions.value = d
+      if (
+        !Array.isArray(e.entryPageIds) ||
+        e.entryPageIds.some((id) => !pages.value.some((page) => page.pageId === id))
+      )
+        throw new Error(t('common.invalid'))
       entries.value = e
       if (r.total && !r.data.length && relationIndex.value) {
         relationIndex.value--
@@ -667,8 +677,9 @@ export function usePageTrace(scope: Ref<TraceScope | undefined>) {
     relationIndex.value = decisionIndex.value = 0
     void load()
   }
-  function queryRelations(index = 0) {
+  function queryRelations(index = 0, input?: Query) {
     if (!locked.value) {
+      if (input) submittedTerms.value = cloneQueryTerms(input.terms || [])
       relationIndex.value = index
       appliedKeyword.value = keyword.value.trim()
       void load()

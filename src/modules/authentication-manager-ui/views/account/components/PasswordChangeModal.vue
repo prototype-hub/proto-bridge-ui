@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, useId, watch } from 'vue'
 import {
   Button as AButton,
@@ -63,7 +64,14 @@ function proceed() {
         { title: t('accountPassword.confirmNew') },
       ]"
     />
-    <a-form-item :key="fieldName" :label="label" :html-for="inputId" class="password-step-field">
+    <a-form-item :key="fieldName" :html-for="inputId" class="password-step-field"
+      ><template #label
+        >{{ label
+        }}<help-tooltip
+          v-if="state.step.value === 1"
+          :label="label"
+          :text="t('accountPassword.rule')"
+      /></template>
       <a-input-password
         :id="inputId"
         :value="value"
@@ -72,7 +80,7 @@ function proceed() {
         @update:value="update"
       />
     </a-form-item>
-    <p v-if="state.step.value === 1" class="password-step-hint">{{ t('accountPassword.rule') }}</p>
+
     <template #footer>
       <a-space class="password-step-actions">
         <a-button :disabled="state.writing.value" @click="cancel">{{

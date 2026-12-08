@@ -1,3 +1,5 @@
+import type { Query, QueryTerm } from '@/shared/api/types'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { usePermissions } from '@/shared/auth/provider'
 import { token } from '@/shared/auth/token'
@@ -42,6 +44,7 @@ type Operation =
 
 /** The actor, credential and fixed page own every private draft, late response and exact retry. */
 export function useCodeMappings(scope: Ref<CodeMappingScope | undefined>) {
+  const submittedTerms = shallowRef<QueryTerm[]>()
   const permissions = usePermissions()
   const authorized = computed(() => {
     const value = scope.value
@@ -170,6 +173,7 @@ export function useCodeMappings(scope: Ref<CodeMappingScope | undefined>) {
     pageId.value = ''
     pageIndex.value = descriptionIndex.value = 0
     keyword.value = appliedKeyword.value = descriptionKeyword.value = ''
+    submittedTerms.value = undefined
     loading.value = busy.value = descriptionLoading.value = denied.value = false
     error.value = notice.value = ''
     clearEditor()
@@ -240,7 +244,13 @@ export function useCodeMappings(scope: Ref<CodeMappingScope | undefined>) {
     try {
       const value = await api.query(
         fixed,
-        { keyword: appliedKeyword.value || undefined, pageIndex: pageIndex.value, pageSize: 20 },
+        {
+          ...(submittedTerms.value
+            ? { terms: cloneQueryTerms(submittedTerms.value) }
+            : { keyword: appliedKeyword.value || undefined }),
+          pageIndex: pageIndex.value,
+          pageSize: 20,
+        },
         { signal: controller.signal, silent: true },
       )
       if (!current(epoch) || serial !== listSequence || controller.signal.aborted) return
@@ -703,8 +713,10 @@ export function useCodeMappings(scope: Ref<CodeMappingScope | undefined>) {
     pageId.value = id
     void load()
   }
-  function query(index = 0) {
-    if (locked.value || keyword.value.length > 120 || keyword.value.includes('\0')) return
+  function query(index = 0, input?: Query) {
+    if (locked.value || (!input && (keyword.value.length > 120 || keyword.value.includes('\0'))))
+      return
+    if (input) submittedTerms.value = cloneQueryTerms(input.terms || [])
     pageIndex.value = index
     appliedKeyword.value = keyword.value
     void load()

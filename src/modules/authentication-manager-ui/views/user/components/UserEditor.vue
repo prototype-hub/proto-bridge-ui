@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, ref, watch, type PropType } from 'vue'
 import {
   Form as AForm,
@@ -268,8 +269,14 @@ function disabledOrganizations(
               ><plus-outlined
             /></permission-button></div></a-form-item></a-col
     ></a-row>
-    <a-form-item :label="t('identity.positionsLabel')"
-      ><div class="relation-control">
+    <a-form-item
+      ><template #label
+        >{{ t('identity.positionsLabel')
+        }}<help-tooltip :label="t('identity.positionsLabel')">{{
+          t('identity.inherited')
+        }}</help-tooltip></template
+      >
+      <div class="relation-control">
         <a-select
           v-model:value="positionIds"
           mode="multiple"
@@ -289,8 +296,7 @@ function disabledOrganizations(
           ><plus-outlined
         /></permission-button>
       </div>
-      <small>{{ t('identity.inherited') }}</small></a-form-item
-    >
+    </a-form-item>
     <a-divider orientation="left">{{ t('identity.loginInfo') }}</a-divider>
     <a-form-item
       name="username"
@@ -305,11 +311,15 @@ function disabledOrganizations(
         :maxlength="userFieldLimits.username"
     /></a-form-item>
     <template v-if="!model.id"
-      ><a-form-item name="password" :label="t('common.password')" :rules="[passwordRule]"
-        ><a-input-password v-model:value="model.password" autocomplete="new-password" /><small>{{
-          t('identity.passwordRule')
-        }}</small
-        ><small>{{ t('system.passwordStrength') }} {{ strength }} / 5</small></a-form-item
+      ><a-form-item name="password" :rules="[passwordRule]">
+        <template #label
+          >{{ t('common.password')
+          }}<help-tooltip :label="t('common.password')" :text="t('identity.passwordRule')"
+        /></template>
+        <a-input-password v-model:value="model.password" autocomplete="new-password" />
+        <small aria-live="polite"
+          >{{ t('system.passwordStrength') }} {{ strength }} / 5</small
+        ></a-form-item
       ><a-form-item
         name="confirmPassword"
         :label="t('system.confirmPassword')"

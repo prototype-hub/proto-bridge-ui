@@ -55,7 +55,9 @@ async function upload(event: Event) {
 <style scoped>
 .branding-upload {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 8px;
 }
 .preview {

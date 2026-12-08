@@ -1,5 +1,5 @@
 import { request } from '@/shared/api/client'
-import type { PageResult, RequestOptions } from '@/shared/api/types'
+import type { PageResult, QueryTerm, RequestOptions } from '@/shared/api/types'
 import type {
   PageDelivery,
   PageDeliveryCandidate,
@@ -33,7 +33,13 @@ export const pageDeliveriesApi = {
     ).result,
   query: async (
     versionId: string,
-    data: { revisionId: string; state?: PageDeliveryState; pageIndex: number; pageSize: number },
+    data: {
+      revisionId: string
+      terms?: QueryTerm[]
+      state?: PageDeliveryState
+      pageIndex: number
+      pageSize: number
+    },
     options?: RequestOptions,
   ) =>
     (await request.post<PageResult<PageDelivery>>(`${base(versionId)}/_query`, data, options))

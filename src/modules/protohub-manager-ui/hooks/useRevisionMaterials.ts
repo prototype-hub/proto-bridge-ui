@@ -1,3 +1,5 @@
+import type { Query, QueryTerm } from '@/shared/api/types'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { Modal } from 'ant-design-vue'
 import { download } from '@/shared/api/client'
@@ -35,6 +37,7 @@ export function useRevisionMaterials(
   editable: Ref<boolean>,
   actorId?: Ref<string>,
 ) {
+  const submittedTerms = shallowRef<QueryTerm[]>()
   const report = shallowRef<PageResult<RevisionMaterial>>()
   const prototype = shallowRef<RevisionMaterial>()
   const selected = shallowRef<RevisionMaterial>()
@@ -151,7 +154,11 @@ export function useRevisionMaterials(
           {
             pageIndex: pageIndex.value,
             pageSize: 20,
-            ...(filter.value ? { materialType: filter.value } : {}),
+            ...(submittedTerms.value
+              ? { terms: cloneQueryTerms(submittedTerms.value) }
+              : filter.value
+                ? { materialType: filter.value }
+                : {}),
           },
           options,
         ),
@@ -547,10 +554,14 @@ export function useRevisionMaterials(
       if (current === generation && binaryController === abort) binaryBusy.value = false
     }
   }
-  async function changeFilter(value: MaterialType | '') {
+  async function changeFilter(value: MaterialType | '' | Query) {
     if (blocked.value || !(await canLeave())) return
     clearEditor()
-    filter.value = value
+    if (typeof value === 'object') submittedTerms.value = cloneQueryTerms(value.terms || [])
+    else {
+      filter.value = value
+      submittedTerms.value = undefined
+    }
     pageIndex.value = 0
     await load()
   }
@@ -575,6 +586,7 @@ export function useRevisionMaterials(
     ],
     () => {
       invalidate()
+      submittedTerms.value = undefined
       if (readable.value) void load()
     },
     { immediate: true, flush: 'sync' },

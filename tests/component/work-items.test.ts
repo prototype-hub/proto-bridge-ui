@@ -14,6 +14,9 @@ import { protoLocales } from '@/modules/protohub-manager-ui/locales'
 import type { WorkItem } from '@/modules/protohub-manager-ui/types'
 import { ownerProjectAccess } from '../fixtures/project-access'
 import { hookHarness } from '../fixtures/hook-harness'
+import { projectTestPinia } from '../fixtures/project-session'
+import WorkItemsDrawer from '@/modules/protohub-manager-ui/views/project/components/WorkItemsDrawer.vue'
+import { DOMWrapper } from '@vue/test-utils'
 
 vi.mock('@/shared/api/client', () => ({ request: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }))
 vi.mock('@/shared/api/public-client', () => ({ publicRequest: { get: vi.fn(), post: vi.fn() } }))
@@ -270,3 +273,71 @@ it('uses singular and plural English result, revision and file counts', () => {
   expect(i18n.global.t('proto.listResults', { count: 1 })).toBe('1 item')
   expect(i18n.global.t('proto.historyFileCount', { count: 2 })).toBe('2 files')
 })
+
+it.each([true, false])(
+  'uses icon-only work-item row actions with edit gating %s and preserves editor focus and confirmation',
+  async (canEdit) => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }))
+    vi.mocked(request.post).mockResolvedValue(page([row]))
+    const wrapper = mount(WorkItemsDrawer, {
+      props: { project: scope.project, version: scope.version, revision: scope.revision },
+      attachTo: document.body,
+      global: {
+        plugins: [projectTestPinia(), i18n],
+        provide: {
+          [permissionKey]: {
+            can: (permission: string | string[]) =>
+              canEdit || String(permission).endsWith(':query'),
+          },
+        },
+        stubs: { ADrawer: { template: '<section><slot /></section>' } },
+      },
+    })
+    wrappers.push(wrapper)
+    try {
+      await flushPromises()
+      const actions = wrapper.findAll('.work-item-row-footer .work-item-actions button')
+      expect(actions).toHaveLength(canEdit ? 2 : 0)
+      if (!canEdit) return
+      for (const action of actions) {
+        expect(action.text()).toBe('')
+        expect(action.find('svg').exists()).toBe(true)
+        expect(action.attributes('aria-label')).toBeTruthy()
+      }
+      const edit = wrapper.get('button[aria-label="编辑"]')
+      await edit.trigger('click')
+      await flushPromises()
+      expect(document.activeElement).toBe(wrapper.get('#work-item-url').element)
+      expect(
+        wrapper
+          .findAll('.work-item-row-footer .work-item-actions button')
+          .every((button) => button.attributes('disabled') !== undefined),
+      ).toBe(true)
+      await wrapper
+        .findAll('button')
+        .find((button) => button.text().replace(/\s/g, '') === '取消')!
+        .trigger('click')
+      await flushPromises()
+      const calls = vi.mocked(request.post).mock.calls.length
+      await wrapper.get(`button[aria-label="${protoLocales.zh.workItemRemove}"]`).trigger('click')
+      await vi.waitFor(() =>
+        expect(document.body.querySelector('.ant-popconfirm-message-title')?.textContent).toBe(
+          protoLocales.zh.workItemRemoveConfirm,
+        ),
+      )
+      expect(request.post).toHaveBeenCalledTimes(calls)
+      await new DOMWrapper(document.body)
+        .get('.ant-popconfirm-buttons button:not(.ant-btn-primary)')
+        .trigger('click')
+      expect(request.post).toHaveBeenCalledTimes(calls)
+    } finally {
+      wrapper.unmount()
+      vi.unstubAllGlobals()
+      document.body.innerHTML = ''
+    }
+  },
+)

@@ -1,3 +1,5 @@
+import type { Query, QueryTerm } from '@/shared/api/types'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { usePermissions } from '@/shared/auth/provider'
 import { ApiError } from '@/shared/api/errors'
@@ -58,6 +60,7 @@ function draft(row: ViewportCheck): ViewportDraft {
 
 /** Drafts and exact write receipts belong to one actor, immutable revision and manifest page. */
 export function useViewportChecks(scope: Ref<ViewportScope | undefined>) {
+  const submittedTerms = shallowRef<QueryTerm[]>()
   const permissions = usePermissions()
   const authorized = computed(() => {
     const value = scope.value
@@ -187,8 +190,9 @@ export function useViewportChecks(scope: Ref<ViewportScope | undefined>) {
         {
           pageIndex: pageIndex.value,
           pageSize: 20,
-          category: filters.category || undefined,
-          result: filters.result || undefined,
+          ...(submittedTerms.value
+            ? { terms: cloneQueryTerms(submittedTerms.value) }
+            : { category: filters.category || undefined, result: filters.result || undefined }),
         },
         { signal: controller.signal, silent: true },
       )
@@ -218,6 +222,7 @@ export function useViewportChecks(scope: Ref<ViewportScope | undefined>) {
     clear()
     pageId.value = id
     filters.category = filters.result = ''
+    submittedTerms.value = undefined
     void load()
   }
   function select(row?: ViewportCheck) {
@@ -329,8 +334,9 @@ export function useViewportChecks(scope: Ref<ViewportScope | undefined>) {
   function retry() {
     if (unknown.value && pending) void execute(pending)
   }
-  function query(index = 0) {
+  function query(index = 0, input?: Query) {
     if (!locked.value) {
+      if (input) submittedTerms.value = cloneQueryTerms(input.terms || [])
       pageIndex.value = index
       void load()
     }

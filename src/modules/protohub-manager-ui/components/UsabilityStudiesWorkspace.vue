@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CloseOutlined } from '@ant-design/icons-vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -222,7 +223,13 @@ defineExpose({ canLeave, focusHeading })
               >
             </p>
           </div>
-          <a-button type="text" :aria-label="t('proto.studyClose')" @click="close">×</a-button>
+          <a-button
+            type="text"
+            class="dialog-close"
+            :aria-label="t('proto.studyClose')"
+            @click="close"
+            ><close-outlined aria-hidden="true"
+          /></a-button>
         </header>
         <div
           v-if="state.error.value || state.notice.value || state.invalid.value"

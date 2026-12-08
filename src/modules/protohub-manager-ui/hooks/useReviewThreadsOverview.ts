@@ -1,3 +1,5 @@
+import type { Query, QueryTerm } from '@/shared/api/types'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { publicReviewThreadsApi, reviewThreadsApi } from '../api/review-thread'
 import type { Project, PublicShare, ReviewContext, ReviewThread, ReviewThreadState } from '../types'
@@ -17,6 +19,7 @@ export function useReviewThreadsOverview(
   open: Ref<boolean>,
   identity: Ref<ReviewContext | undefined> = shallowRef(),
 ) {
+  const submittedTerms = shallowRef<QueryTerm[]>()
   const permissions = usePermissions()
   const rows = shallowRef<ReviewThread[]>([])
   const total = ref(0),
@@ -117,7 +120,11 @@ export function useReviewThreadsOverview(
       revisionId: target.revisionId,
       pageIndex: pageIndex.value,
       pageSize: 20,
-      ...(filter.value ? { state: filter.value } : {}),
+      ...(submittedTerms.value
+        ? { terms: cloneQueryTerms(submittedTerms.value) }
+        : filter.value
+          ? { state: filter.value }
+          : {}),
     }
     try {
       const result =
@@ -136,7 +143,9 @@ export function useReviewThreadsOverview(
               target.versionId,
               {
                 ...data,
-                ...(assignment.value ? { assignment: assignment.value } : {}),
+                ...(!submittedTerms.value && assignment.value
+                  ? { assignment: assignment.value }
+                  : {}),
               },
               {
                 signal: request.signal,
@@ -168,20 +177,29 @@ export function useReviewThreadsOverview(
     pageIndex.value = number - 1
     void load()
   }
+  function query(input: Query) {
+    submittedTerms.value = cloneQueryTerms(input.terms || [])
+    filter.value = assignment.value = ''
+    pageIndex.value = 0
+    void load()
+  }
   function changeFilter(value: ReviewThreadState | '') {
     if (!['', 'open', 'resolved'].includes(value)) return
+    submittedTerms.value = undefined
     filter.value = value
     pageIndex.value = 0
     void load()
   }
   function changeAssignment(value: 'mine' | 'unassigned' | '') {
     if (isPublic.value || !['', 'mine', 'unassigned'].includes(value)) return
+    submittedTerms.value = undefined
     assignment.value = value
     pageIndex.value = 0
     void load()
   }
   function clearFilters() {
     filter.value = assignment.value = ''
+    submittedTerms.value = undefined
     pageIndex.value = 0
     void load()
   }
@@ -198,6 +216,7 @@ export function useReviewThreadsOverview(
       if (scopeKey.value !== lastScope) {
         lastScope = scopeKey.value
         lastActor = ''
+        submittedTerms.value = undefined
         filter.value = ''
         assignment.value = ''
         pageIndex.value = 0
@@ -206,6 +225,7 @@ export function useReviewThreadsOverview(
       // Public expiry and same-actor verification retain the query; member actor changes reset it.
       if (actor.value || scope.value?.kind === 'member') {
         if (lastActor !== actor.value) {
+          submittedTerms.value = undefined
           filter.value = ''
           assignment.value = ''
           pageIndex.value = 0
@@ -234,6 +254,8 @@ export function useReviewThreadsOverview(
     changeFilter,
     changeAssignment,
     clearFilters,
+    query,
+    submittedTerms,
   }
 }
 export type ReviewThreadsOverviewController = ReturnType<typeof useReviewThreadsOverview>

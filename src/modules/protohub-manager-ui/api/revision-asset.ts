@@ -1,5 +1,5 @@
 import { request } from '@/shared/api/client'
-import type { RequestOptions } from '@/shared/api/types'
+import type { QueryTerm, RequestOptions } from '@/shared/api/types'
 import type { RevisionAssetPage, RevisionAssetSelection } from '../types/revision-asset'
 
 function base(versionId: string, revisionId: string) {
@@ -9,9 +9,17 @@ export const revisionAssetsApi = {
   list: async (
     versionId: string,
     revisionId: string,
-    query: { pageIndex: number; pageSize: number; search: string },
+    query: { pageIndex: number; pageSize: number; search?: string; terms?: QueryTerm[] },
     options?: RequestOptions,
-  ) => (await request.get<RevisionAssetPage>(base(versionId, revisionId), query, options)).result,
+  ) =>
+    (query.terms !== undefined
+      ? await request.post<RevisionAssetPage>(
+          `${base(versionId, revisionId)}/_query`,
+          query,
+          options,
+        )
+      : await request.get<RevisionAssetPage>(base(versionId, revisionId), query, options)
+    ).result,
   download: (
     versionId: string,
     revisionId: string,

@@ -1,3 +1,5 @@
+import type { Query } from '@/shared/api/types'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import type { Project, Revision, ReviewPage, PrototypePage } from '../types'
 import type {
@@ -87,10 +89,15 @@ export function useCopyInventory(scope: Ref<CopyInventoryScope | undefined>) {
     kind: '' as '' | 'STATIC' | 'MANUAL',
     requirement: '' as '' | 'yes' | 'no',
   })
-  const applied = shallowRef<Pick<CopyInventoryQuery, 'keyword' | 'kind' | 'hasRequirement'>>({})
+  const applied = shallowRef<
+    Pick<CopyInventoryQuery, 'keyword' | 'kind' | 'hasRequirement' | 'terms'>
+  >({})
   const filtered = computed(
     () =>
-      !!applied.value.keyword || !!applied.value.kind || applied.value.hasRequirement !== undefined,
+      !!applied.value.terms?.length ||
+      !!applied.value.keyword ||
+      !!applied.value.kind ||
+      applied.value.hasRequirement !== undefined,
   )
   const pageIndex = ref(0)
   const dirty = computed(
@@ -361,14 +368,16 @@ export function useCopyInventory(scope: Ref<CopyInventoryScope | undefined>) {
       void load()
     }
   }
-  function query(clear = false) {
+  function query(clear = false, input?: Query) {
     if (locked.value || editing.value) return
     if (clear) Object.assign(filters, { keyword: '', kind: '', requirement: '' })
-    applied.value = {
-      keyword: filters.keyword.trim(),
-      kind: filters.kind || undefined,
-      hasRequirement: filters.requirement ? filters.requirement === 'yes' : undefined,
-    }
+    applied.value = input
+      ? { terms: cloneQueryTerms(input.terms || []) }
+      : {
+          keyword: filters.keyword.trim(),
+          kind: filters.kind || undefined,
+          hasRequirement: filters.requirement ? filters.requirement === 'yes' : undefined,
+        }
     pageIndex.value = 0
     void load()
   }

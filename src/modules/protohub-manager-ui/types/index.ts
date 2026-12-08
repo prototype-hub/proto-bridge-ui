@@ -1,10 +1,12 @@
-/** Typed list queries deliberately exclude arbitrary ORM terms and column expressions. */
+import type { QueryTerm } from '@/shared/api/types'
+/** Server-allowlisted terms retain the fixed project and actor scope outside the editable tree. */
 export interface PrototypeListQuery {
   pageIndex?: number
   pageSize?: number
   keyword?: string
   sortBy?: 'createTime' | 'name'
   sortOrder?: 'asc' | 'desc'
+  terms?: QueryTerm[]
 }
 export type PrototypeListSort = 'createTime:desc' | 'createTime:asc' | 'name:asc' | 'name:desc'
 export interface ProjectListQuery extends PrototypeListQuery {
@@ -486,12 +488,14 @@ export interface ReviewThreadPage {
   pageId: string
 }
 export interface ReviewThreadQuery extends ReviewThreadPage {
+  terms?: QueryTerm[]
   pageIndex: number
   pageSize: number
   state?: ReviewThreadState
 }
 /** Revision overview deliberately has no page grant or page-specific write fields. */
 export interface ReviewThreadOverviewQuery {
+  terms?: QueryTerm[]
   revisionId: string
   pageIndex: number
   pageSize: number

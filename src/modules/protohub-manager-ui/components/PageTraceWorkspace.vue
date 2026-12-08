@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import ProQuery from '@/shared/components/ProQuery.vue'
+import type { Query } from '@/shared/api/types'
+import { compileQueryPredicate } from '@/shared/utils/query-evaluator'
+import { booleanQueryRestore, queryBooleanValue } from '@/shared/utils/query-model'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
 import {
@@ -38,10 +41,22 @@ const { t, locale } = useI18n(),
   router = useRouter()
 const root = ref<HTMLElement>(),
   heading = ref<HTMLElement>()
-const tab = ref<'relations' | 'sources' | 'decisions'>('relations'),
-  search = ref('')
-const mobileStep = ref<'pages' | 'content'>('content'),
-  entryOnly = ref(false)
+const tab = ref<'relations' | 'sources' | 'decisions'>('relations')
+const mobileStep = ref<'pages' | 'content'>('content')
+const pageMatches = ref<ReturnType<typeof compileQueryPredicate>>(() => true)
+const pageQueryError = ref('')
+function searchPages(input: Query) {
+  pageQueryError.value = ''
+  try {
+    pageMatches.value = compileQueryPredicate(input.terms, {
+      search: { type: 'text', operators: ['like'] },
+      entryOnly: { type: 'boolean', operators: ['eq', 'not', 'in', 'nin'] },
+    })
+  } catch {
+    pageMatches.value = () => false
+    pageQueryError.value = t('common.invalid')
+  }
+}
 const focusedRelation = ref('')
 const [modal, ModalContextHolder] = Modal.useModal()
 const kindKeys = {
@@ -56,12 +71,13 @@ const kindOptions = computed(() =>
 const pageOptions = computed(() =>
   state.pages.value.map((row) => ({ value: row.pageId, label: row.name })),
 )
-const entryIds = computed(() => new Set(state.entries.value?.data.map((row) => row.pageId)))
+const entryIds = computed(() => new Set(state.entries.value?.entryPageIds || []))
 const visiblePages = computed(() =>
-  state.pages.value.filter(
-    (row) =>
-      (!entryOnly.value || entryIds.value.has(row.pageId)) &&
-      `${row.name} ${row.path}`.toLocaleLowerCase().includes(search.value.toLocaleLowerCase()),
+  state.pages.value.filter((row) =>
+    pageMatches.value({
+      search: `${row.name} ${row.path}`,
+      entryOnly: entryIds.value.has(row.pageId),
+    }),
   ),
 )
 const candidateOptions = computed(
@@ -253,10 +269,7 @@ async function locate(row: PageRelation, fromGraph: boolean) {
     )
     ?.focus()
 }
-function entryPage(index: number) {
-  state.entryIndex.value = index - 1
-  void state.load()
-}
+
 function sourcePage(index: number) {
   state.sourceIndex.value = index - 1
   void state.loadSources()
@@ -323,15 +336,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', unload)
 })
 defineExpose({ canLeave })
-function applyPageFilters(values: Record<string, unknown>) {
-  search.value = String(values.search ?? '')
-  entryOnly.value = values.entryOnly === 'entry'
-}
-function applyRelationFilters(values: Record<string, unknown>) {
-  state.keyword.value = String(values.keyword ?? '').slice(0, 120)
-  state.direction.value =
-    values.direction === 'incoming' || values.direction === 'outgoing' ? values.direction : 'all'
-}
 </script>
 <template>
   <teleport to="body">
@@ -352,7 +356,7 @@ function applyRelationFilters(values: Record<string, unknown>) {
               {{ scope.project.name }} <span>· {{ scope.revision.versionName }}</span>
             </p>
           </div>
-          <a-button :aria-label="t('proto.traceClose')" @click="close"
+          <a-button class="dialog-close" :aria-label="t('proto.traceClose')" @click="close"
             ><close-outlined aria-hidden="true"
           /></a-button>
         </header>
@@ -409,7 +413,7 @@ function applyRelationFilters(values: Record<string, unknown>) {
             <h2>{{ t('proto.tracePages') }}</h2>
             <pro-query
               :get-popup-container="popupContainer"
-              fixed
+              target="prototype-trace-pages"
               :fields="[
                 {
                   key: 'search',
@@ -420,22 +424,23 @@ function applyRelationFilters(values: Record<string, unknown>) {
                 },
                 {
                   key: 'entryOnly',
+                  prepareValue: queryBooleanValue,
+                  restore: booleanQueryRestore('entryOnly'),
                   label: 'proto.tracePages',
                   type: 'select',
                   termType: 'eq',
-                  operators: ['eq'],
+                  operators: ['eq', 'not', 'in', 'nin'],
                   options: [
-                    { value: 'all', label: t('proto.traceAllPages') },
-                    { value: 'entry', label: t('proto.traceEntryPages') },
+                    { value: 'false', label: t('proto.traceNonEntryPages') },
+                    { value: 'true', label: t('proto.traceEntryPages') },
                   ],
                 },
               ]"
-              :values="{ search, entryOnly: entryOnly ? 'entry' : 'all' }"
               :disabled="false"
               :loading="false"
-              @update:values="applyPageFilters"
-              @search="() => {}"
+              @search="searchPages"
             />
+            <a-alert v-if="pageQueryError" type="error" :message="pageQueryError" show-icon />
             <p v-if="!visiblePages.length" class="trace-empty">{{ t('proto.traceNoPages') }}</p>
             <ul>
               <li v-for="row in visiblePages" :key="row.pageId">
@@ -452,15 +457,6 @@ function applyRelationFilters(values: Record<string, unknown>) {
                 </button>
               </li>
             </ul>
-            <a-pagination
-              v-if="entryOnly && (state.entries.value?.total || 0) > 20"
-              :current="state.entryIndex.value + 1"
-              :total="state.entries.value?.total"
-              :page-size="20"
-              :show-size-changer="false"
-              simple
-              @change="entryPage"
-            />
           </aside>
           <main class="trace-main" :aria-busy="state.loading.value">
             <div class="trace-page-heading">
@@ -659,33 +655,29 @@ function applyRelationFilters(values: Record<string, unknown>) {
                 <div class="trace-toolbar">
                   <pro-query
                     :get-popup-container="popupContainer"
-                    fixed
+                    target="prototype-trace-relations"
                     :fields="[
                       {
                         key: 'keyword',
                         label: 'proto.traceSearch',
                         type: 'text',
                         termType: 'like',
-                        operators: ['like'],
                       },
                       {
                         key: 'direction',
                         label: 'proto.traceRelations',
                         type: 'select',
                         termType: 'eq',
-                        operators: ['eq'],
+                        operators: ['eq', 'not', 'in', 'nin'],
                         options: [
-                          { value: 'all', label: t('proto.traceBoth') },
                           { value: 'outgoing', label: t('proto.traceOutgoing') },
                           { value: 'incoming', label: t('proto.traceIncoming') },
                         ],
                       },
                     ]"
-                    :values="{ keyword: state.keyword.value, direction: state.direction.value }"
                     :disabled="state.locked.value"
                     :loading="state.loading.value"
-                    @update:values="applyRelationFilters"
-                    @search="state.queryRelations()"
+                    @search="state.queryRelations(0, $event)"
                   />
                   <a-button v-if="state.canEdit.value" type="primary" @click="start('relation')"
                     ><plus-outlined aria-hidden="true" />{{ t('proto.traceNewRelation') }}</a-button

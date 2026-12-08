@@ -26,6 +26,22 @@ function cloneValue(value: unknown): unknown {
 export function cloneQueryTerms<T extends QueryTerm>(terms: T[]): T[] {
   return terms.map((term) => cloneValue(term) as T)
 }
+/** Select editors retain string values; only explicit boolean choices cross the wire as booleans. */
+export function queryBooleanValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(queryBooleanValue)
+  return value === 'true' ? true : value === 'false' ? false : value
+}
+export function booleanQueryRestore(column: string): NonNullable<QueryField['restore']> {
+  const editable = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(editable)
+      : value === true
+        ? 'true'
+        : value === false
+          ? 'false'
+          : value
+  return (term) => (term.column === column ? { ...term, value: editable(term.value) } : undefined)
+}
 function snapshot(term: QueryTerm): QueryWireProvenance['source'] {
   return { column: term.column, termType: term.termType, value: cloneValue(term.value) }
 }

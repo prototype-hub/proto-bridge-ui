@@ -135,3 +135,60 @@ select {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Native and custom dialog dismissals share one hit area and icon size. */
+.ant-modal .ant-modal-close,
+.ant-drawer .ant-drawer-close,
+.dialog-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  font-size: 14px !important;
+  line-height: 1;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ant-modal .ant-modal-close,
+.ant-drawer .ant-drawer-close {
+  position: absolute;
+  inset: 12px 12px auto auto;
+  margin: 0;
+}
+
+.ant-drawer .ant-drawer-header {
+  position: relative;
+  padding-inline-end: 56px;
+}
+
+.ant-modal-close .anticon,
+.ant-drawer-close .anticon,
+.dialog-close .anticon {
+  font-size: 14px !important;
+}
+
+.dialog-close:hover {
+  background: rgb(0 0 0 / 6%);
+}
+
+.help-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.ant-modal-close-x {
+  width: auto;
+  height: auto;
+  line-height: 1;
+  font-size: 14px;
+}

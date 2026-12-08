@@ -9,8 +9,14 @@ import QueryGroup from './QueryGroup.vue'
 import QueryRow from './QueryRow.vue'
 
 const props = withDefaults(
-  defineProps<{ terms: QueryDraftTerm[]; fields: QueryField[]; expanded?: boolean }>(),
-  { expanded: true },
+  defineProps<{
+    terms: QueryDraftTerm[]
+    fields: QueryField[]
+    expanded?: boolean
+    disabled?: boolean
+    getPopupContainer?: (trigger: HTMLElement) => HTMLElement
+  }>(),
+  { expanded: true, disabled: false, getPopupContainer: undefined },
 )
 const emit = defineEmits<{ 'update:terms': [terms: QueryDraftTerm[]]; search: [] }>()
 const { t } = useI18n()
@@ -86,6 +92,8 @@ function updateFirst(term: QueryDraftTerm) {
         :fields="fields"
         :path="first && first.path.length > 1 ? first.path : [0, 0]"
         :removable="false"
+        :disabled="disabled"
+        :get-popup-container="getPopupContainer"
         compact
         @change="updateFirst"
         @search="emit('search')"
@@ -99,6 +107,8 @@ function updateFirst(term: QueryDraftTerm) {
           :fields="fields"
           :path="[0]"
           :label="groupLabel(0)"
+          :disabled="disabled"
+          :get-popup-container="getPopupContainer"
           top
           @update:terms="emit('update:terms', $event)"
           @search="emit('search')"
@@ -109,6 +119,8 @@ function updateFirst(term: QueryDraftTerm) {
             class="query-group-relation"
             :value="term.type || 'and'"
             :aria-label="t('system.queryGroupRelation')"
+            :disabled="disabled"
+            :get-popup-container="getPopupContainer"
             :options="[
               { value: 'and', label: t('system.and') },
               { value: 'or', label: t('system.or') },
@@ -122,6 +134,8 @@ function updateFirst(term: QueryDraftTerm) {
             :label="groupLabel(index)"
             top
             :removable="terms.length > 1"
+            :disabled="disabled"
+            :get-popup-container="getPopupContainer"
             @update:terms="
               update(
                 index,
@@ -137,7 +151,7 @@ function updateFirst(term: QueryDraftTerm) {
           />
         </template>
       </div>
-      <a-button class="query-add-group" type="link" @click="addGroup"
+      <a-button class="query-add-group" type="link" :disabled="disabled" @click="addGroup"
         ><template #icon><plus-outlined /></template>{{ t('system.addQueryGroup') }}</a-button
       >
     </template>

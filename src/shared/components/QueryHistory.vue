@@ -19,8 +19,15 @@ import { parseDraft, serializeDraft } from '@/shared/utils/query-model'
 import { useQueryHistory } from '@/shared/composables/useQueryHistory'
 
 const props = withDefaults(
-  defineProps<{ query: Query; fields?: QueryField[]; target?: string }>(),
-  { fields: () => [], target: '' },
+  defineProps<{
+    query: Query
+    fields?: QueryField[]
+    target?: string
+    disabled?: boolean
+    loading?: boolean
+    getPopupContainer?: (trigger: HTMLElement) => HTMLElement
+  }>(),
+  { fields: () => [], target: '', disabled: false, loading: false, getPopupContainer: undefined },
 )
 const emit = defineEmits<{ apply: [query: QueryDraft]; search: [] }>()
 const { t } = useI18n()
@@ -43,11 +50,13 @@ watch(history.rows, (rows) => {
   if (selected.value && !rows.some((row) => row.id === selected.value)) selected.value = ''
 })
 function beginSave() {
+  if (props.disabled) return
   localError.value = ''
   history.actionError.value = ''
   open.value = true
 }
 async function save() {
+  if (props.disabled) return
   const trimmed = name.value.trim()
   if (!trimmed || trimmed.length > 64) {
     localError.value = t(trimmed ? 'system.queryNameTooLong' : 'common.required')
@@ -60,6 +69,7 @@ async function save() {
   }
 }
 function apply(id: string) {
+  if (props.disabled) return
   const row = history.rows.value.find((row) => row.id === id)
   if (!row) return
   const query = parseDraft(row.content, props.fields)
@@ -72,6 +82,7 @@ function apply(id: string) {
   emit('apply', query)
 }
 async function remove() {
+  if (props.disabled) return
   if (await history.remove(selected.value)) selected.value = ''
 }
 function retry() {
@@ -85,24 +96,31 @@ function retry() {
       <a-button
         class="query-save"
         :aria-label="t('system.savingQuery')"
-        :disabled="history.busy.value"
+        :disabled="disabled || history.busy.value"
         @click="beginSave"
         >{{ t('common.save') }}</a-button
       >
       <a-button-group>
-        <a-button type="primary" :aria-label="t('system.searchQuery')" @click="emit('search')">{{
-          t('system.searchQuery')
-        }}</a-button>
+        <a-button
+          type="primary"
+          :aria-label="t('system.searchQuery')"
+          :disabled="disabled"
+          :loading="loading"
+          @click="emit('search')"
+          >{{ t('system.searchQuery') }}</a-button
+        >
         <a-dropdown
           :trigger="['click']"
           placement="bottomLeft"
-          :disabled="history.loading.value || history.busy.value"
+          :disabled="disabled || history.loading.value || history.busy.value"
+          :get-popup-container="getPopupContainer"
         >
           <a-button
             type="primary"
             class="query-history-trigger"
             :aria-label="t('system.searchRecords')"
             :loading="history.loading.value"
+            :disabled="disabled || history.busy.value"
             ><template #icon><down-outlined /></template
           ></a-button>
           <template #overlay>
@@ -124,11 +142,16 @@ function retry() {
           </template>
         </a-dropdown>
       </a-button-group>
-      <a-popconfirm v-if="selectedName" :title="t('common.confirmDelete')" @confirm="remove"
+      <a-popconfirm
+        v-if="selectedName"
+        :title="t('common.confirmDelete')"
+        :disabled="disabled"
+        :get-popup-container="getPopupContainer"
+        @confirm="remove"
         ><a-button
           type="text"
           danger
-          :disabled="history.busy.value"
+          :disabled="disabled || history.busy.value"
           :aria-label="t('system.deleteQueryRecord')"
           :title="selectedName"
           ><template #icon><delete-outlined /></template>{{ t('common.delete') }}</a-button
@@ -145,14 +168,16 @@ function retry() {
       :message="error"
       show-icon
       ><template #action
-        ><a-button size="small" @click="retry">{{ t('common.retry') }}</a-button></template
+        ><a-button size="small" :disabled="disabled" @click="retry">{{
+          t('common.retry')
+        }}</a-button></template
       ></a-alert
     >
     <a-modal
       v-model:open="open"
       :title="t('system.savingQuery')"
       :confirm-loading="history.busy.value"
-      :ok-button-props="{ disabled: !name.trim() || name.trim().length > 64 }"
+      :ok-button-props="{ disabled: disabled || !name.trim() || name.trim().length > 64 }"
       @ok="save"
     >
       <a-input
@@ -160,6 +185,7 @@ function retry() {
         :aria-label="t('common.name')"
         :placeholder="t('common.name')"
         :maxlength="64"
+        :disabled="disabled || history.busy.value"
         show-count
         @press-enter="save"
       />

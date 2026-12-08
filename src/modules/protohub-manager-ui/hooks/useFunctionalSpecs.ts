@@ -1,3 +1,5 @@
+import type { Query, QueryTerm } from '@/shared/api/types'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch, type Ref } from 'vue'
 import { usePermissions } from '@/shared/auth/provider'
 import { ApiError } from '@/shared/api/errors'
@@ -63,6 +65,7 @@ function draft(row: FunctionalSpec): FunctionalDraft {
 
 /** Private drafts and write receipts are isolated by actor and immutable manifest page. */
 export function useFunctionalSpecs(scope: Ref<FunctionalScope | undefined>) {
+  const submittedTerms = shallowRef<QueryTerm[]>()
   const permissions = usePermissions()
   const authorized = computed(() => {
     const value = scope.value
@@ -152,6 +155,7 @@ export function useFunctionalSpecs(scope: Ref<FunctionalScope | undefined>) {
       denied.value =
         false
     error.value = notice.value = search.value = appliedSearch.value = ''
+    submittedTerms.value = undefined
     pageIndex.value = 0
     Object.assign(form, blank())
     baseline.value = JSON.stringify(form)
@@ -197,7 +201,13 @@ export function useFunctionalSpecs(scope: Ref<FunctionalScope | undefined>) {
     try {
       const value = await functionalSpecApi.query(
         selected,
-        { pageIndex: pageIndex.value, pageSize: 20, keyword: appliedSearch.value || undefined },
+        {
+          pageIndex: pageIndex.value,
+          pageSize: 20,
+          ...(submittedTerms.value
+            ? { terms: cloneQueryTerms(submittedTerms.value) }
+            : { keyword: appliedSearch.value || undefined }),
+        },
         { signal: controller.signal, silent: true },
       )
       if (epoch !== generation || request !== sequence || controller.signal.aborted) return
@@ -210,8 +220,9 @@ export function useFunctionalSpecs(scope: Ref<FunctionalScope | undefined>) {
       if (request === sequence) loading.value = false
     }
   }
-  function query(index = 0) {
+  function query(index = 0, input?: Query) {
     if (locked.value) return
+    if (input) submittedTerms.value = cloneQueryTerms(input.terms || [])
     pageIndex.value = index
     appliedSearch.value = search.value.trim()
     void load()

@@ -9,13 +9,16 @@ import {
   type ComponentPublicInstance,
 } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { Space as ASpace, Tag as ATag, Alert as AAlert } from 'ant-design-vue'
+import { Space as ASpace, Tag as ATag, Alert as AAlert, Tooltip as ATooltip } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import {
   UploadOutlined,
   ShareAltOutlined,
   DeleteOutlined,
   TeamOutlined,
+  EyeOutlined,
+  HistoryOutlined,
+  MoreOutlined,
 } from '@ant-design/icons-vue'
 import ActionButton from '@/shared/components/ActionButton.vue'
 import { useProjectDetail } from '@/modules/protohub-manager-ui/views/project/hooks/useProjectDetail'
@@ -377,23 +380,23 @@ watch(
               >{{ new Date(record.createdAt).toLocaleString() }}
             </span>
             <div v-else-if="column.key === 'actions'" class="version-actions">
-              <permission-button
+              <action-button
                 v-if="projectAllows(resource.data.value.project, 'read')"
                 :permission="p.version.query"
-                :aria-label="t('proto.preview')"
+                :label="t('proto.preview')"
+                :icon="EyeOutlined"
                 :disabled="record.status !== 'ready' || record.migrationRequired"
-                @click="preview(record)"
-                >{{ t('proto.preview') }}</permission-button
-              >
-              <permission-button
+                @action="preview(record)"
+              />
+              <action-button
                 v-if="projectAllows(resource.data.value.project, 'read')"
                 :permission="p.version.query"
-                :aria-label="t('proto.revisionHistory')"
+                :label="t('proto.revisionHistory')"
+                :icon="HistoryOutlined"
                 :data-version-history="record.id"
                 :disabled="record.migrationRequired"
-                @click="historyVersion = record"
-                >{{ t('proto.revisionHistory') }}</permission-button
-              >
+                @action="historyVersion = record"
+              />
               <template v-if="prototypeProject && resource.data.value.project">
                 <span
                   v-for="(tool, index) in extensions.versionTools"
@@ -419,7 +422,11 @@ watch(
                     : undefined
                 "
               >
-                <summary>{{ t('proto.manageVersion') }}</summary>
+                <summary :aria-label="t('proto.manageVersion')">
+                  <a-tooltip :title="t('proto.manageVersion')"
+                    ><more-outlined aria-hidden="true"
+                  /></a-tooltip>
+                </summary>
                 <a-space :size="4">
                   <action-button
                     v-if="projectAllows(resource.data.value.project, 'edit')"
@@ -590,14 +597,25 @@ watch(
   display: none;
 }
 .version-management {
-  width: 100%;
+  display: flex;
 }
 .version-management summary {
-  width: fit-content;
-  padding-block: var(--space-1);
-  color: var(--color-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm, 4px);
+  color: var(--color-text);
   cursor: pointer;
-  font-size: var(--text-small);
+  list-style: none;
+}
+.version-management summary::-webkit-details-marker {
+  display: none;
+}
+.version-management summary:hover {
+  background: var(--color-primary-bg, #e6f4ff);
+  color: var(--color-primary);
 }
 .version-management summary:focus-visible {
   outline: 2px solid var(--color-primary);
@@ -634,11 +652,7 @@ watch(
     margin-top: var(--space-2);
   }
   .version-management {
-    width: auto;
     margin-inline-start: auto;
-  }
-  .version-management[open] {
-    width: 100%;
   }
   .mobile-label {
     display: inline;

@@ -74,6 +74,8 @@ function change(term: Partial<QueryDraftTerm>) {
         class="query-row-relation"
         :value="term.type || 'or'"
         :aria-label="t('system.queryRowRelation', position)"
+        :disabled="disabled"
+        :get-popup-container="getPopupContainer"
         :options="[
           { value: 'and', label: t('system.and') },
           { value: 'or', label: t('system.or') },
@@ -90,6 +92,7 @@ function change(term: Partial<QueryDraftTerm>) {
       :placeholder="t('system.chooseQueryField')"
       :options="fieldOptions"
       :disabled="fixed || disabled"
+      :get-popup-container="getPopupContainer"
       allow-clear
       @update:value="emit('change', changeQueryField(term, String($event || ''), fields))"
     />
@@ -101,6 +104,7 @@ function change(term: Partial<QueryDraftTerm>) {
       :aria-label="t('system.queryOperatorPosition', position)"
       :placeholder="t('system.chooseQueryOperator')"
       :disabled="disabled || fixed || !term.column || !operatorOptions.length"
+      :get-popup-container="getPopupContainer"
       :options="operatorOptions"
       @update:value="emit('change', changeQueryOperator(term, String($event), fields))"
     />
@@ -121,7 +125,7 @@ function change(term: Partial<QueryDraftTerm>) {
       type="text"
       danger
       class="query-remove-condition"
-      :disabled="!removable"
+      :disabled="disabled || !removable"
       :aria-label="t('system.removeQueryCondition', position)"
       @click="emit('remove')"
       ><template #icon><minus-outlined /></template

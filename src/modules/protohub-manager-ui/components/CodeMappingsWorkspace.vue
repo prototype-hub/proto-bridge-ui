@@ -351,7 +351,11 @@ defineExpose({ canLeave })
             >
               <plus-outlined aria-hidden="true" />{{ t('proto.codeNew') }}
             </a-button>
-            <a-button type="text" :aria-label="t('proto.codeClose')" @click="close"
+            <a-button
+              type="text"
+              class="dialog-close"
+              :aria-label="t('proto.codeClose')"
+              @click="close"
               ><close-outlined aria-hidden="true"
             /></a-button>
           </div>
@@ -476,23 +480,18 @@ defineExpose({ canLeave })
                 <section class="code-list" :aria-label="t('proto.codeMappings')">
                   <pro-query
                     :get-popup-container="popupContainer"
-                    fixed
+                    target="prototype-code-mappings"
                     :fields="[
                       {
                         key: 'keyword',
                         label: 'proto.codeSearch',
                         type: 'text',
                         termType: 'like',
-                        operators: ['like'],
                       },
                     ]"
-                    :values="{ keyword: state.keyword.value }"
                     :disabled="state.locked.value"
                     :loading="state.loading.value"
-                    @update:values="
-                      state.keyword.value = String($event.keyword ?? '').slice(0, 120)
-                    "
-                    @search="state.query()"
+                    @search="state.query(0, $event)"
                   />
                   <div v-if="state.selectedIds.value.length" class="code-selection">
                     <a-button :disabled="state.locked.value" @click="exportSelected"

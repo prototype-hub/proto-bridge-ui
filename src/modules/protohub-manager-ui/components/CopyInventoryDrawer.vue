@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import ProQuery from '@/shared/components/ProQuery.vue'
+import type { Query } from '@/shared/api/types'
+import { booleanQueryRestore, queryBooleanValue } from '@/shared/utils/query-model'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -51,8 +53,8 @@ function startEdit(row: CopyInventoryEntry | undefined, event: MouseEvent) {
   editorTrigger = event.currentTarget as HTMLElement
   state.edit(row)
 }
-async function filter(clear = false) {
-  state.query(clear)
+async function filter(clear = false, input?: Query) {
+  state.query(clear, input)
   if (clear) {
     await nextTick()
     document.getElementById('copy-search')?.focus()
@@ -153,12 +155,6 @@ function date(value: number) {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(value)
-}
-function applyFilters(values: Record<string, unknown>) {
-  state.filters.keyword = String(values.keyword ?? '').slice(0, 100)
-  state.filters.kind = values.kind === 'STATIC' || values.kind === 'MANUAL' ? values.kind : ''
-  state.filters.requirement =
-    values.requirement === 'yes' || values.requirement === 'no' ? values.requirement : ''
 }
 </script>
 <template>
@@ -293,7 +289,7 @@ function applyFilters(values: Record<string, unknown>) {
             <div class="copy-layout">
               <section class="copy-review">
                 <pro-query
-                  fixed
+                  target="prototype-copy-inventory"
                   :fields="[
                     {
                       key: 'keyword',
@@ -307,35 +303,29 @@ function applyFilters(values: Record<string, unknown>) {
                       label: 'proto.copyKind',
                       type: 'select',
                       termType: 'eq',
-                      operators: ['eq'],
+                      operators: ['eq', 'not', 'in', 'nin'],
                       options: [
-                        { value: '', label: t('proto.copyAllKinds') },
                         { value: 'STATIC', label: t('proto.copyStatic') },
                         { value: 'MANUAL', label: t('proto.copyManual') },
                       ],
                     },
                     {
-                      key: 'requirement',
+                      key: 'hasRequirement',
                       label: 'proto.copyRequirementFilter',
+                      prepareValue: queryBooleanValue,
+                      restore: booleanQueryRestore('hasRequirement'),
                       type: 'select',
                       termType: 'eq',
-                      operators: ['eq'],
+                      operators: ['eq', 'not', 'in', 'nin'],
                       options: [
-                        { value: '', label: t('proto.copyAllRequirements') },
-                        { value: 'yes', label: t('proto.copyHasRequirement') },
-                        { value: 'no', label: t('proto.copyNoRequirement') },
+                        { value: 'true', label: t('proto.copyHasRequirement') },
+                        { value: 'false', label: t('proto.copyNoRequirement') },
                       ],
                     },
                   ]"
-                  :values="{
-                    keyword: state.filters.keyword,
-                    kind: state.filters.kind,
-                    requirement: state.filters.requirement,
-                  }"
                   :disabled="state.locked.value || !!state.editing.value"
                   :loading="state.loading.value"
-                  @update:values="applyFilters"
-                  @search="filter()"
+                  @search="filter(false, $event)"
                 />
                 <div class="copy-list-heading">
                   <h3>

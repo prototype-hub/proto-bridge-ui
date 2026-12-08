@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { Pagination, Select } from 'ant-design-vue'
+import ProQuery from '@/shared/components/ProQuery.vue'
 import SearchView from '@/modules/protohub-manager-ui/views/search/index.vue'
 import { useSession } from '@/app/stores/session'
 import { prototypeSearchApi } from '@/modules/protohub-manager-ui/api/search'
@@ -10,6 +11,11 @@ import { i18n } from '@/shared/i18n'
 import { localeMessages } from '@/modules/authentication-manager-ui/locale-messages'
 import { protoLocales } from '@/modules/protohub-manager-ui/locales'
 import type { PrototypeSearchPage } from '@/modules/protohub-manager-ui/types/search'
+vi.mock('@/shared/api/query-history', () => ({
+  queryHistory: vi.fn(async () => []),
+  saveQueryHistory: vi.fn(),
+  removeQueryHistory: vi.fn(),
+}))
 vi.mock('@/modules/protohub-manager-ui/api/search', () => ({
   prototypeSearchApi: { query: vi.fn() },
 }))
@@ -91,8 +97,8 @@ function button(wrapper: VueWrapper, label: string) {
 async function materialSearch(wrapper: VueWrapper) {
   wrapper.findComponent(Select).vm.$emit('update:value', 'MATERIAL')
   await flushPromises()
-  await wrapper.get('#prototype-content-keyword').setValue('old material keyword')
-  await button(wrapper, '查询').trigger('click')
+  await wrapper.get('input.query-value').setValue('old material keyword')
+  await button(wrapper, '搜索').trigger('click')
   await flushPromises()
 }
 it('reset clears the submitted keyword, validation, page and results without searching the old keyword under the default type', async () => {
@@ -108,23 +114,27 @@ it('reset clears the submitted keyword, validation, page and results without sea
   const calls = vi.mocked(prototypeSearchApi.query).mock.calls.length
   await button(wrapper, '重置').trigger('click')
   await flushPromises()
-  expect((wrapper.get('#prototype-content-keyword').element as HTMLInputElement).value).toBe('')
+  expect((wrapper.get('input.query-value').element as HTMLInputElement).value).toBe('')
   expect(wrapper.find('.search-invalid').exists()).toBe(false)
   expect(wrapper.find('.search-submitted').exists()).toBe(false)
   expect(wrapper.find('.search-result-list').exists()).toBe(false)
   expect(wrapper.find('.search-pagination').exists()).toBe(false)
   expect(wrapper.text()).toContain(protoLocales.zh.searchStart)
-  expect(wrapper.findComponent(Select).props('value')).toBe('COPY')
+  expect(wrapper.findComponent(Select).props('value')).toBe('MATERIAL')
   expect(prototypeSearchApi.query).toHaveBeenCalledTimes(calls)
-  await wrapper.get('#prototype-content-keyword').setValue('new copy keyword')
-  await button(wrapper, '查询').trigger('click')
+  await wrapper.get('input.query-value').setValue('new copy keyword')
+  await button(wrapper, '搜索').trigger('click')
   await flushPromises()
   expect(prototypeSearchApi.query).toHaveBeenLastCalledWith(
-    expect.objectContaining({ type: 'COPY', keyword: 'new copy keyword', pageIndex: 0 }),
+    expect.objectContaining({
+      type: 'MATERIAL',
+      terms: [{ column: 'fileName', termType: 'like', value: '%new copy keyword%' }],
+      pageIndex: 0,
+    }),
     expect.anything(),
   )
 })
-it('reset cancels a pending read and a late response cannot restore cleared results', async () => {
+it('blocks editing during a pending read and aborts it when the search page unmounts', async () => {
   let finish!: (value: PrototypeSearchPage) => void
   vi.mocked(prototypeSearchApi.query).mockImplementationOnce(
     () =>
@@ -135,27 +145,24 @@ it('reset cancels a pending read and a late response cannot restore cleared resu
   const wrapper = await setup()
   await materialSearch(wrapper)
   const signal = vi.mocked(prototypeSearchApi.query).mock.calls[0]![1]!.signal!
-  await button(wrapper, '重置').trigger('click')
-  await flushPromises()
+  expect(wrapper.findComponent(ProQuery).props('loading')).toBe(true)
+  expect(button(wrapper, '重置').attributes('disabled')).toBeDefined()
+  wrapper.unmount()
   expect(signal.aborted).toBe(true)
   expect(prototypeSearchApi.query).toHaveBeenCalledTimes(1)
   finish(result('Late old result'))
   await flushPromises()
-  expect(wrapper.text()).not.toContain('Late old result')
-  expect(wrapper.find('.search-submitted').exists()).toBe(false)
-  expect(wrapper.find('.search-invalid').exists()).toBe(false)
-  expect(wrapper.text()).toContain(protoLocales.zh.searchStart)
 })
 it('ordinary empty Search still validates and does not become Reset', async () => {
   const wrapper = await setup()
   await materialSearch(wrapper)
   const calls = vi.mocked(prototypeSearchApi.query).mock.calls.length
-  await wrapper.get('#prototype-content-keyword').setValue('  ')
-  await button(wrapper, '查询').trigger('click')
+  await wrapper.get('input.query-value').setValue('')
+  await button(wrapper, '搜索').trigger('click')
   await flushPromises()
-  expect(wrapper.get('.search-invalid').text()).toBe(protoLocales.zh.searchInvalidKeyword)
+  expect(wrapper.get('.search-invalid').text()).toBe(protoLocales.zh.searchInvalidQuery)
   expect(wrapper.text()).toContain('Previously submitted material')
-  expect(wrapper.find('.search-submitted').exists()).toBe(true)
+  expect(wrapper.find('.search-result-list').exists()).toBe(true)
   expect(wrapper.findComponent(Select).props('value')).toBe('MATERIAL')
   expect(prototypeSearchApi.query).toHaveBeenCalledTimes(calls)
 })

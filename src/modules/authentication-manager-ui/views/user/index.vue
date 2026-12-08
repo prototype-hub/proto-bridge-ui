@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 defineOptions({ name: 'UsersView' })
 import { computed } from 'vue'
 import {
@@ -210,13 +211,13 @@ const fields = computed(() => [
         layout="vertical"
         :model="{ password, confirmPassword }"
         @finish="reset"
-        ><a-form-item
-          name="password"
-          :label="t('common.password')"
-          :rules="[{ required: true, message: t('common.required') }]"
-          ><a-input-password v-model:value="password" autocomplete="new-password" /><small>{{
-            t('identity.passwordRule')
-          }}</small></a-form-item
+        ><a-form-item name="password" :rules="[{ required: true, message: t('common.required') }]"
+          ><template #label
+            >{{ t('common.password')
+            }}<help-tooltip :label="t('common.password')">{{
+              t('identity.passwordRule')
+            }}</help-tooltip></template
+          ><a-input-password v-model:value="password" autocomplete="new-password" /></a-form-item
         ><a-form-item
           name="confirmPassword"
           :label="t('system.confirmPassword')"

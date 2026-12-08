@@ -53,14 +53,22 @@ export const expandedPageKeys = (nodes: PageNode[]): string[] =>
   ])
 
 /** A filtered descendant keeps its ancestors; the active page stays reachable while searching. */
-export function filterPageNodes(nodes: PageNode[], keyword: string, selectedKey = ''): PageNode[] {
-  const term = keyword.trim().toLocaleLowerCase()
-  if (!term) return nodes
+export function filterPageNodes(
+  nodes: PageNode[],
+  keyword: string | ((node: PageNode) => boolean),
+  selectedKey = '',
+): PageNode[] {
+  const term = typeof keyword === 'string' ? keyword.trim().toLocaleLowerCase() : ''
+  if (typeof keyword === 'string' && !term) return nodes
+  const matches =
+    typeof keyword === 'function'
+      ? keyword
+      : (node: PageNode) =>
+          node.title.toLocaleLowerCase().includes(term) ||
+          !!node.path?.toLocaleLowerCase().includes(term)
   return nodes.flatMap((node) => {
-    const children = filterPageNodes(node.children || [], term, selectedKey)
-    const matches =
-      node.title.toLocaleLowerCase().includes(term) || node.path?.toLocaleLowerCase().includes(term)
-    return matches || node.key === selectedKey || children.length
+    const children = filterPageNodes(node.children || [], matches, selectedKey)
+    return matches(node) || node.key === selectedKey || children.length
       ? [{ ...node, children: children.length ? children : undefined }]
       : []
   })

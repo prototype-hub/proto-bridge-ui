@@ -152,7 +152,7 @@ watch(
       :filters="filters"
       :loading="resource.loading.value"
       :disabled="organizationProtected"
-      @search="!organizationProtected && submitSearch()"
+      @search="!organizationProtected && submitSearch($event)"
       @reset="!organizationProtected && resetSearch()"
       @sort="!organizationProtected && changeSort($event)"
       @filter="!organizationProtected && filter($event)"
@@ -242,15 +242,20 @@ watch(
                 />
                 <router-link
                   v-if="!trash"
-                  class="project-open"
-                  :aria-label="`${t('proto.openProject')}：${project.name}`"
+                  v-slot="{ href, navigate }"
+                  custom
                   :to="{
                     name: 'project-detail',
                     params: { id: project.id },
                     query: { ...route.query },
                   }"
-                  >{{ t('proto.openProject') }}</router-link
-                >
+                  ><action-button
+                    class="project-open"
+                    :href="href"
+                    :label="`${t('proto.openProject')}：${project.name}`"
+                    :icon="FolderOpenOutlined"
+                    @click="navigate"
+                /></router-link>
                 <action-button
                   v-if="!trash && projectAllows(project, 'edit')"
                   :label="t('common.edit')"
@@ -404,10 +409,6 @@ watch(
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.project-open {
-  padding: var(--space-1) var(--space-2);
-  text-underline-offset: 3px;
 }
 .project-actions {
   flex: 0 0 auto;

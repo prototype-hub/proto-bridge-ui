@@ -8,9 +8,17 @@ const open = ref(false)
 <template>
   <a-tooltip v-model:open="open" :trigger="['hover', 'focus', 'click']">
     <template #title
-      ><slot>{{ text }}</slot></template
+      ><div class="help-tooltip-content">
+        <slot>{{ text }}</slot>
+      </div></template
     >
-    <button type="button" class="help-tooltip" :aria-label="label" @keydown.esc.stop="open = false">
+    <button
+      type="button"
+      class="help-tooltip"
+      :aria-label="label"
+      @click.stop
+      @keydown.esc.stop="open = false"
+    >
       <question-circle-outlined aria-hidden="true" />
     </button>
   </a-tooltip>
@@ -37,5 +45,11 @@ const open = ref(false)
 .help-tooltip:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
+}
+.help-tooltip-content :deep(p:last-child) {
+  margin-bottom: 0;
+}
+.help-tooltip-content :deep(.muted) {
+  color: inherit;
 }
 </style>

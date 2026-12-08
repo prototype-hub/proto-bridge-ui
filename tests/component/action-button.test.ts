@@ -78,6 +78,28 @@ describe('ActionButton', () => {
     expect(body().find('.ant-popconfirm').exists()).toBe(false)
   })
 
+  it('forwards native attributes and events to the focusable button', async () => {
+    let clicked: EventTarget | null = null
+    const wrapper = mount(ActionButton, {
+      props: { label: 'History', icon: EditOutlined },
+      attrs: {
+        'data-version-history': 'v1',
+        onClick: (event: MouseEvent) => {
+          clicked = event.currentTarget
+        },
+      },
+      attachTo: document.body,
+    })
+    mounted.push(wrapper)
+    const button = wrapper.get<HTMLButtonElement>('button[data-version-history="v1"]')
+    expect(wrapper.get('.action-button-trigger').attributes('data-version-history')).toBeUndefined()
+    await button.trigger('click')
+    expect(clicked).toBe(button.element)
+    button.element.focus()
+    expect(document.activeElement).toBe(button.element)
+    expect(wrapper.emitted('action')).toEqual([[]])
+  })
+
   it('preserves the confirmation message and separates cancellation from confirmed action', async () => {
     const wrapper = render({
       label: 'Delete',

@@ -53,10 +53,17 @@ async function verify() {
     :open="open"
     :z-index="zIndex"
     :root-style="zIndex === undefined ? undefined : { zIndex }"
-    :title="t('proto.reviewIdentity')"
     width="min(480px, 100vw)"
     @close="emit('close')"
   >
+    <template #title
+      ><span
+        >{{ t('proto.reviewIdentity')
+        }}<help-tooltip :label="t('proto.reviewIdentityHelp')">
+          <p>{{ t('proto.reviewIdentityHint') }}</p>
+        </help-tooltip></span
+      ></template
+    >
     <section
       class="review-identity"
       role="dialog"
@@ -315,9 +322,7 @@ async function verify() {
           t('common.retry')
         }}</a-button>
       </load-state>
-      <help-tooltip :label="t('proto.reviewIdentityHelp')">
-        <p>{{ t('proto.reviewIdentityHint') }}</p>
-      </help-tooltip>
+
       <footer class="identity-footer">
         <a-button
           v-if="returnToFeedback"

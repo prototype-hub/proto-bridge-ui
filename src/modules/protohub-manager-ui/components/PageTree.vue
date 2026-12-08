@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import ProQuery from '@/shared/components/ProQuery.vue'
+import type { Query, QueryTerm } from '@/shared/api/types'
+import { compileQueryPredicate } from '@/shared/utils/query-evaluator'
+import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, ref, watch, nextTick, type PropType } from 'vue'
-import { Tree as ATree, Empty as AEmpty } from 'ant-design-vue'
+import { Tree as ATree, Empty as AEmpty, Alert as AAlert } from 'ant-design-vue'
 import { FolderOutlined, FileOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import TextEllipsis from '@/shared/components/TextEllipsis.vue'
@@ -17,32 +20,47 @@ const props = defineProps({
   pages: { type: Array as PropType<PrototypePage[]>, required: true },
   selected: { type: String, default: '' },
   selectedId: { type: String, default: '' },
+  history: { type: Boolean, default: false },
 })
 const emit = defineEmits<{ select: [path: string, pageId?: string, page?: PrototypePage] }>()
 const { t } = useI18n()
 const nodes = computed(() => pageNodes(props.pages))
 const expanded = ref<string[]>([])
 const selectedKey = ref('')
-const keyword = ref('')
+const terms = ref<QueryTerm[]>([])
+const queryError = ref('')
+const matches = ref<ReturnType<typeof compileQueryPredicate>>(() => true)
+const hasQuery = computed(() => !!terms.value.length)
+function search(query: Query) {
+  terms.value = cloneQueryTerms(query.terms || [])
+  queryError.value = ''
+  try {
+    matches.value = compileQueryPredicate(terms.value, {
+      keyword: { type: 'text', operators: ['like'] },
+    })
+  } catch {
+    matches.value = () => false
+    queryError.value = t('common.invalid')
+  }
+}
+const accepts = (node: PageNode) => matches.value({ keyword: `${node.title} ${node.path || ''}` })
 const searchExpanded = ref<string[]>([])
-const activeExpanded = computed(() =>
-  keyword.value.trim() ? searchExpanded.value : expanded.value,
-)
+const activeExpanded = computed(() => (hasQuery.value ? searchExpanded.value : expanded.value))
 const tree = ref<HTMLElement>()
-const filtered = computed(() => filterPageNodes(nodes.value, keyword.value, selectedKey.value))
-const hasMatches = computed(() => filterPageNodes(nodes.value, keyword.value).length > 0)
+const filtered = computed(() => filterPageNodes(nodes.value, accepts, selectedKey.value))
+const hasMatches = computed(() => filterPageNodes(nodes.value, accepts).length > 0)
 function flatten(value: PageNode[]): PageNode[] {
   return value.flatMap((node) => [node, ...flatten(node.children || [])])
 }
 const allNodes = computed(() => flatten(nodes.value))
 function expand(keys: (string | number)[]) {
   const value = keys.map(String)
-  if (keyword.value.trim()) searchExpanded.value = value
+  if (hasQuery.value) searchExpanded.value = value
   else expanded.value = value
 }
-watch([keyword, nodes], () => {
+watch([terms, nodes], () => {
   // A new search reveals its matches once; subsequent folder toggles remain under user control.
-  if (keyword.value.trim()) searchExpanded.value = expandedPageKeys(filtered.value)
+  if (hasQuery.value) searchExpanded.value = expandedPageKeys(filtered.value)
 })
 watch(
   nodes,
@@ -94,19 +112,15 @@ function toggleFolder(key: string) {
 </script>
 <template>
   <pro-query
-    fixed
-    :fields="[
-      { key: 'keyword', label: 'proto.searchPages', termType: 'like', operators: ['like'] },
-    ]"
-    :values="{ keyword: keyword }"
-    :loading="false"
-    :disabled="false"
-    @update:values="keyword = String($event.keyword ?? '')"
-    @search="() => {}"
+    target="prototype-page-tree"
+    :history="history"
+    :fields="[{ key: 'keyword', label: 'proto.searchPages', operators: ['like'] }]"
+    @search="search"
   />
+  <a-alert v-if="queryError" type="error" :message="queryError" show-icon />
   <a-empty v-if="!nodes.length" :description="t('common.empty')" />
   <div v-else ref="tree" class="prototype-page-tree">
-    <a-empty v-if="keyword.trim() && !hasMatches" :description="t('proto.noPageMatches')" />
+    <a-empty v-if="hasQuery && !hasMatches" :description="t('proto.noPageMatches')" />
     <a-tree
       :tree-data="filtered"
       :selected-keys="selectedKey ? [selectedKey] : []"

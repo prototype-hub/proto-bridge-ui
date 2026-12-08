@@ -1,5 +1,5 @@
 import { request } from '@/shared/api/client'
-import type { RequestOptions } from '@/shared/api/types'
+import type { QueryTerm, RequestOptions } from '@/shared/api/types'
 import type {
   FunctionalInput,
   FunctionalPage,
@@ -12,7 +12,7 @@ const base = (target: FunctionalTarget) =>
 export const functionalSpecApi = {
   query: async (
     target: FunctionalTarget,
-    query: { keyword?: string; pageIndex: number; pageSize: number },
+    query: { keyword?: string; terms?: QueryTerm[]; pageIndex: number; pageSize: number },
     options?: RequestOptions,
   ) =>
     (

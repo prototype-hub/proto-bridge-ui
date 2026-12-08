@@ -6,11 +6,11 @@ import type {
   PageRelationDraft,
   TraceRelationQuery,
   TracePageQuery,
+  TraceEntriesPage,
   TraceRequest,
   TraceDelete,
   TraceContext,
   TraceContextDraft,
-  TraceEntry,
   TraceSourceKind,
   TraceSourceCandidate,
   TraceSourceDetail,
@@ -66,8 +66,7 @@ export const pageTraceApi = {
   ) =>
     (await request.put<TraceContext>(`${pageBase(target, pageId)}/context`, input, options)).result,
   entries: async (target: TraceTarget, query: TracePageQuery, options?: RequestOptions) =>
-    (await request.post<PageResult<TraceEntry>>(`${base(target)}/entries/_query`, query, options))
-      .result,
+    (await request.post<TraceEntriesPage>(`${base(target)}/entries/_query`, query, options)).result,
   sources: async (
     target: TraceTarget,
     pageId: string,

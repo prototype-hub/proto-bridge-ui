@@ -1,4 +1,3 @@
-import { Select } from 'ant-design-vue'
 import ProQuery from '@/shared/components/ProQuery.vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -353,7 +352,10 @@ it('never sends or displays member responsibility filters in a public overview',
   })
   const wrapper = mount(ReviewThreadsOverviewDrawer, {
     props: { open: true, state },
-    global: { plugins: [i18n], stubs: { ADrawer: { template: '<div><slot /></div>' } } },
+    global: {
+      plugins: [i18n],
+      stubs: { QueryHistory: true, ADrawer: { template: '<div><slot /></div>' } },
+    },
   })
   wrappers.push(wrapper)
   expect(wrapper.find('.overview-assignment').exists()).toBe(false)
@@ -503,6 +505,7 @@ it.each(['zh', 'en'] as const)(
       global: {
         plugins: [i18n],
         stubs: {
+          QueryHistory: true,
           ADrawer: { template: '<div><slot /></div>' },
           AModal: { props: ['open'], template: '<section v-if="open"><slot /></section>' },
         },
@@ -523,12 +526,17 @@ it.each(['zh', 'en'] as const)(
           ?.options?.map((option) => option.label)
           .join(' ') || '',
     }
-    expect(assignment.text()).toContain(protoLocales[locale].overviewAssignmentAll)
+    expect(assignment.text()).not.toContain(protoLocales[locale].overviewAssignmentAll)
     expect(assignment.text()).toContain(protoLocales[locale].overviewAssignmentMine)
     expect(assignment.text()).toContain(protoLocales[locale].overviewAssignmentUnassigned)
-    wrapper.findAllComponents(Select).at(-1)!.vm.$emit('update:value', 'mine')
+    wrapper
+      .findComponent(ProQuery)
+      .vm.applyQuery({ terms: [{ column: 'assignment', termType: 'eq', value: 'mine' }] })
     await flushPromises()
-    expect(state.assignment.value).toBe('mine')
+    expect(state.assignment.value).toBe('')
+    expect(vi.mocked(reviewThreadsApi.overview).mock.calls.at(-1)?.[1]).toMatchObject({
+      terms: [{ column: 'assignment', termType: 'eq', value: 'mine' }],
+    })
     const button = (text: string) =>
       wrapper
         .findAll('button')
@@ -555,7 +563,10 @@ it.each(['zh', 'en'] as const)(
     await flushPromises()
     const wrapper = mount(ReviewThreadsOverviewDrawer, {
       props: { open: true, state },
-      global: { plugins: [i18n], stubs: { ADrawer: { template: '<div><slot /></div>' } } },
+      global: {
+        plugins: [i18n],
+        stubs: { QueryHistory: true, ADrawer: { template: '<div><slot /></div>' } },
+      },
     })
     wrappers.push(wrapper)
     expect(wrapper.find('.overview-empty').text()).toContain(protoLocales[locale].overviewEmpty)
@@ -585,7 +596,10 @@ it('retains the true total on an empty later page and only returns to page one o
   const calls = vi.mocked(reviewThreadsApi.overview).mock.calls.length
   const wrapper = mount(ReviewThreadsOverviewDrawer, {
     props: { open: true, state },
-    global: { plugins: [i18n], stubs: { ADrawer: { template: '<div><slot /></div>' } } },
+    global: {
+      plugins: [i18n],
+      stubs: { QueryHistory: true, ADrawer: { template: '<div><slot /></div>' } },
+    },
   })
   wrappers.push(wrapper)
   expect(state.pageIndex.value).toBe(2)
@@ -608,7 +622,10 @@ it('keeps public identity, loading and error states distinct from an empty queue
   await flushPromises()
   const wrapper = mount(ReviewThreadsOverviewDrawer, {
     props: { open: true, state },
-    global: { plugins: [i18n], stubs: { ADrawer: { template: '<div><slot /></div>' } } },
+    global: {
+      plugins: [i18n],
+      stubs: { QueryHistory: true, ADrawer: { template: '<div><slot /></div>' } },
+    },
   })
   wrappers.push(wrapper)
   expect(wrapper.find('.overview-assignment').exists()).toBe(false)
@@ -655,7 +672,10 @@ it('shows the identity origin failure in the public overview without claiming fe
   await flushPromises()
   const wrapper = mount(ReviewThreadsOverviewDrawer, {
     props: { open: true, state, identityFailure: protoLocales.zh.reviewOriginDenied },
-    global: { plugins: [i18n], stubs: { ADrawer: { template: '<div><slot /></div>' } } },
+    global: {
+      plugins: [i18n],
+      stubs: { QueryHistory: true, ADrawer: { template: '<div><slot /></div>' } },
+    },
   })
   wrappers.push(wrapper)
   expect(wrapper.text()).toContain(protoLocales.zh.reviewOriginDenied)

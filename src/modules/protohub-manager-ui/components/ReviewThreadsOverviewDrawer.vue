@@ -28,7 +28,9 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; authenticate: []; view: [thread: ReviewThread] }>()
 const { t } = useI18n()
 const state = props.state
-const hasFilters = computed(() => !!state.filter.value || !!state.assignment.value)
+const hasFilters = computed(
+  () => !!state.submittedTerms.value?.length || !!state.filter.value || !!state.assignment.value,
+)
 const emptyPage = computed(() => state.total.value > 0 || state.pageIndex.value > 0)
 const identityError = computed(
   () => state.authenticationRequired.value && state.error.value === t('proto.overviewAuthenticate'),
@@ -48,14 +50,6 @@ function confirmView() {
 watch([() => props.open, state.rows], () => {
   pendingView.value = undefined
 })
-function applyFilters(values: Record<string, unknown>) {
-  const filter = values.state === 'open' || values.state === 'resolved' ? values.state : ''
-  const assignment =
-    values.assignment === 'mine' || values.assignment === 'unassigned' ? values.assignment : ''
-  if (filter !== state.filter.value) void state.changeFilter(filter)
-  if (!state.isPublic.value && assignment !== state.assignment.value)
-    void state.changeAssignment(assignment)
-}
 </script>
 <template>
   <a-drawer
@@ -77,14 +71,14 @@ function applyFilters(values: Record<string, unknown>) {
             {{
               t(state.isPublic.value ? 'proto.overviewVisitorScope' : 'proto.overviewMemberScope')
             }}
+            <help-tooltip :label="t('proto.feedbackHelp')">
+              <p>
+                {{
+                  t(state.isPublic.value ? 'proto.overviewVisitorHint' : 'proto.overviewMemberHint')
+                }}
+              </p>
+            </help-tooltip>
           </p>
-          <help-tooltip :label="t('proto.feedbackHelp')">
-            <p>
-              {{
-                t(state.isPublic.value ? 'proto.overviewVisitorHint' : 'proto.overviewMemberHint')
-              }}
-            </p>
-          </help-tooltip>
         </header>
         <div
           v-if="
@@ -113,16 +107,16 @@ function applyFilters(values: Record<string, unknown>) {
         </div>
         <pro-query
           v-if="state.readable.value"
-          fixed
+          target="prototype-thread-overview"
+          :history="!state.isPublic.value"
           :fields="[
             {
               key: 'state',
               label: 'proto.feedbackState',
               type: 'select',
               termType: 'eq',
-              operators: ['eq'],
+              operators: ['eq', 'not', 'in', 'nin'],
               options: [
-                { value: '', label: t('common.all') },
                 { value: 'open', label: t('proto.feedbackOpen') },
                 { value: 'resolved', label: t('proto.feedbackResolved') },
               ],
@@ -134,9 +128,8 @@ function applyFilters(values: Record<string, unknown>) {
                     label: 'proto.overviewAssignment',
                     type: 'select' as const,
                     termType: 'eq',
-                    operators: ['eq'],
+                    operators: ['eq', 'not', 'in', 'nin'],
                     options: [
-                      { value: '', label: t('proto.overviewAssignmentAll') },
                       { value: 'mine', label: t('proto.overviewAssignmentMine') },
                       { value: 'unassigned', label: t('proto.overviewAssignmentUnassigned') },
                     ],
@@ -144,11 +137,9 @@ function applyFilters(values: Record<string, unknown>) {
                 ]
               : []),
           ]"
-          :values="{ state: state.filter.value, assignment: state.assignment.value }"
           :loading="state.loading.value"
           :disabled="state.loading.value"
-          @update:values="applyFilters"
-          @search="state.load"
+          @search="state.query"
         />
       </div>
       <div v-if="state.readable.value" class="overview-results-heading">

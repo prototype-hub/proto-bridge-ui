@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import {
   computed,
   toRef,
@@ -368,30 +369,45 @@ function confirmAction(share: Share, action: LifecycleAction) {
               show-count
             />
           </a-form-item>
-          <a-form-item name="revisionMode" :label="t('proto.shareRevisionMode')">
+          <a-form-item name="revisionMode"
+            ><template #label
+              >{{ t('proto.shareRevisionMode')
+              }}<help-tooltip :label="t('proto.shareRevisionMode')">
+                {{
+                  t(
+                    revisionMode === 'fixed'
+                      ? 'proto.shareFixedCreateHint'
+                      : 'proto.shareLatestHint',
+                  )
+                }}
+              </help-tooltip></template
+            >
             <a-radio-group v-model:value="revisionMode">
               <a-radio-button value="fixed">{{ t('proto.shareFixed') }}</a-radio-button>
               <a-radio-button value="latest">{{ t('proto.shareLatest') }}</a-radio-button>
             </a-radio-group>
-            <p class="share-field-help">
-              {{
-                t(revisionMode === 'fixed' ? 'proto.shareFixedCreateHint' : 'proto.shareLatestHint')
-              }}
-            </p>
           </a-form-item>
         </div>
         <div class="share-access-fields">
-          <h3>{{ t('proto.shareAccessTitle') }}</h3>
-          <a-form-item
-            v-if="contentType(project?.projectType)?.supportsDownload"
-            :label="t('proto.allowDownload')"
-          >
+          <h3>
+            {{ t('proto.shareAccessTitle')
+            }}<help-tooltip
+              :label="t('proto.shareAccessTitle')"
+              :text="t('proto.shareCustomerAccessHint')"
+            />
+          </h3>
+          <a-form-item v-if="contentType(project?.projectType)?.supportsDownload"
+            ><template #label
+              >{{ t('proto.allowDownload')
+              }}<help-tooltip :label="t('proto.allowDownload')">{{
+                t('proto.allowDownloadHint')
+              }}</help-tooltip></template
+            >
             <a-switch
               v-model:checked="allowDownload"
               :aria-label="t('proto.allowDownload')"
               :disabled="task.busy.value || creationUnknown"
             />
-            <p class="share-field-help">{{ t('proto.allowDownloadHint') }}</p>
           </a-form-item>
           <a-form-item class="share-password" name="password" :label="t('proto.password')">
             <a-input-password
@@ -400,17 +416,21 @@ function confirmAction(share: Share, action: LifecycleAction) {
               autocomplete="new-password"
             />
           </a-form-item>
-          <a-form-item class="share-expiry" name="expires" :label="t('proto.expiresAt')">
+          <a-form-item class="share-expiry" name="expires"
+            ><template #label
+              >{{ t('proto.expiresAt')
+              }}<help-tooltip :label="t('proto.expiresAt')">{{
+                t('proto.shareExpiryHint')
+              }}</help-tooltip></template
+            >
             <a-date-picker
               v-model:value="expires"
               show-time
               :disabled-date="(value) => value.endOf('day').valueOf() < Date.now()"
             />
-            <p class="share-field-help">{{ t('proto.shareExpiryHint') }}</p>
           </a-form-item>
         </div>
         <div class="share-create-footer">
-          <span class="muted">{{ t('proto.shareCustomerAccessHint') }}</span>
           <permission-button
             class="share-create-button"
             :permission="p.share.save"

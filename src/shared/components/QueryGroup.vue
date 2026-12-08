@@ -14,8 +14,10 @@ const props = withDefaults(
     label: string
     top?: boolean
     removable?: boolean
+    disabled?: boolean
+    getPopupContainer?: (trigger: HTMLElement) => HTMLElement
   }>(),
-  { top: false, removable: false },
+  { top: false, removable: false, disabled: false, getPopupContainer: undefined },
 )
 const emit = defineEmits<{ 'update:terms': [terms: QueryDraftTerm[]]; remove: []; search: [] }>()
 const { t } = useI18n()
@@ -34,6 +36,9 @@ function remove(index: number) {
 function add() {
   emit('update:terms', [...props.terms, { ...createQueryTerm([]), type: 'or' }])
 }
+function addGroup() {
+  emit('update:terms', [...props.terms, { type: 'or', terms: [createQueryTerm(props.fields)] }])
+}
 </script>
 <template>
   <section class="query-group" :data-query-group="top ? path[0] : undefined" :aria-label="label">
@@ -46,6 +51,8 @@ function add() {
             class="query-row-relation"
             :value="term.type || 'or'"
             :aria-label="t('system.queryGroupRelation')"
+            :disabled="disabled"
+            :get-popup-container="getPopupContainer"
             :options="[
               { value: 'and', label: t('system.and') },
               { value: 'or', label: t('system.or') },
@@ -57,13 +64,15 @@ function add() {
             :fields="fields"
             :path="[...path, index]"
             :label="t('system.queryNestedGroup')"
+            :disabled="disabled"
+            :get-popup-container="getPopupContainer"
             @update:terms="update(index, { ...term, terms: $event })"
             @search="emit('search')"
           />
           <a-button
             type="text"
             danger
-            :disabled="terms.length < 2"
+            :disabled="disabled || terms.length < 2"
             :aria-label="t('system.removeQueryCondition', { group: path[0]! + 1, row: index + 1 })"
             @click="remove(index)"
             ><template #icon><minus-outlined /></template
@@ -76,6 +85,8 @@ function add() {
           :path="[...path, index]"
           :label="index ? '' : label"
           :removable="terms.length > 1"
+          :disabled="disabled"
+          :get-popup-container="getPopupContainer"
           @change="update(index, $event)"
           @remove="remove(index)"
           @search="emit('search')"
@@ -83,15 +94,22 @@ function add() {
       </template>
     </div>
     <div class="query-group-actions">
-      <a-button type="link" class="query-add-condition" @click="add"
+      <a-button type="link" class="query-add-condition" :disabled="disabled" @click="add"
         ><template #icon><plus-outlined /></template>{{ t('system.addCondition') }}</a-button
+      >
+      <a-button
+        type="link"
+        :disabled="disabled || path.length >= 7"
+        :aria-label="t('system.queryNestedGroup')"
+        @click="addGroup"
+        ><template #icon><plus-outlined /></template>{{ t('system.addQueryGroup') }}</a-button
       >
       <a-button
         v-if="top"
         type="text"
         danger
         class="query-remove-group"
-        :disabled="!removable"
+        :disabled="disabled || !removable"
         :aria-label="t('system.removeQueryGroup', { index: path[0]! + 1 })"
         @click="emit('remove')"
         ><template #icon><minus-outlined /></template>{{ t('system.removeGroup') }}</a-button
