@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, toRef } from 'vue'
 import { Drawer as ADrawer, Button as AButton, Alert as AAlert, Tag as ATag } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
@@ -121,7 +122,9 @@ const columns = computed(() => [
         >
           <div>
             <h3>{{ t('proto.qualityExport') }}</h3>
-            <p class="muted">{{ t('proto.qualityExportHint') }}</p>
+            <help-tooltip :label="t('proto.feedbackHelp')">{{
+              t('proto.qualityExportHint')
+            }}</help-tooltip>
           </div>
           <!-- Keep focus while exporting so Escape still reaches the Drawer. -->
           <div class="quality-export-actions">

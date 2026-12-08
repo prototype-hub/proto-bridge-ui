@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { ref, watch } from 'vue'
 import { Alert as AAlert, Button as AButton } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
@@ -95,7 +96,9 @@ function requestPage(page: number) {
       />
     </div>
     <div v-else-if="!loading" class="material-visual-start">
-      <p class="muted">{{ t(pdf ? 'proto.materialPdfHint' : 'proto.materialImageHint') }}</p>
+      <help-tooltip :label="t('proto.feedbackHelp')">{{
+        t(pdf ? 'proto.materialPdfHint' : 'proto.materialImageHint')
+      }}</help-tooltip>
       <a-button type="primary" @click="emit('request', page || 0)">{{
         t(
           error

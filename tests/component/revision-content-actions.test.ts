@@ -105,13 +105,19 @@ it.each([
     expect(drawer().findAll('thead th')).toHaveLength(supported ? 3 : 2)
     expect(drawer().find('.history-compare-bar').exists()).toBe(supported)
     expect(drawer().find('input[type="checkbox"]').exists()).toBe(supported)
-    expect(drawer().find('.history-help').exists()).toBe(supported)
+    expect(drawer().find(`button[aria-label="${protoLocales.zh.feedbackHelp}"]`).exists()).toBe(
+      supported,
+    )
     for (const label of [
       protoLocales.zh.pageResources,
       protoLocales.zh.workItems,
       protoLocales.zh.qualityCheck,
     ])
-      expect(drawer().text().includes(label)).toBe(supported)
+      expect(
+        drawer()
+          .findAll('button')
+          .some((button) => button.text().includes(label)),
+      ).toBe(supported)
     const preview = drawer().get(`button[aria-label="${protoLocales.zh.preview}"]`)
     await preview.trigger('click')
     expect(wrapper.emitted('preview')?.[0]).toEqual([version, 'r1'])

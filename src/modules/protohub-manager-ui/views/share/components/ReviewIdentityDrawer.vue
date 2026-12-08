@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import {
   Drawer as ADrawer,
@@ -16,6 +17,7 @@ import type { ReviewIdentityController } from '../hooks/useReviewIdentity'
 const props = defineProps<{
   state: ReviewIdentityController
   open: boolean
+  zIndex?: number
   invitation?: string | null
   returnToFeedback?: boolean
   returnToOverview?: boolean
@@ -49,6 +51,8 @@ async function verify() {
 <template>
   <a-drawer
     :open="open"
+    :z-index="zIndex"
+    :root-style="zIndex === undefined ? undefined : { zIndex }"
     :title="t('proto.reviewIdentity')"
     width="min(480px, 100vw)"
     @close="emit('close')"
@@ -311,10 +315,9 @@ async function verify() {
           t('common.retry')
         }}</a-button>
       </load-state>
-      <details class="identity-help">
-        <summary>{{ t('proto.reviewIdentityHelp') }}</summary>
+      <help-tooltip :label="t('proto.reviewIdentityHelp')">
         <p>{{ t('proto.reviewIdentityHint') }}</p>
-      </details>
+      </help-tooltip>
       <footer class="identity-footer">
         <a-button
           v-if="returnToFeedback"

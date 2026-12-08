@@ -222,9 +222,7 @@ defineExpose({ canLeave, focusHeading })
               >
             </p>
           </div>
-          <a-button :disabled="state.locked.value" @click="close">{{
-            t('proto.studyClose')
-          }}</a-button>
+          <a-button type="text" :aria-label="t('proto.studyClose')" @click="close">×</a-button>
         </header>
         <div
           v-if="state.error.value || state.notice.value || state.invalid.value"

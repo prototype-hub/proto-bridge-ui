@@ -20,8 +20,18 @@ const props = withDefaults(
     label?: string
     removable?: boolean
     compact?: boolean
+    fixed?: boolean
+    disabled?: boolean
+    getPopupContainer?: (trigger: HTMLElement) => HTMLElement
   }>(),
-  { label: '', removable: true, compact: false },
+  {
+    label: '',
+    removable: true,
+    compact: false,
+    fixed: false,
+    disabled: false,
+    getPopupContainer: undefined,
+  },
 )
 const emit = defineEmits<{ change: [term: QueryDraftTerm]; remove: []; search: [] }>()
 const { t } = useI18n()
@@ -71,33 +81,41 @@ function change(term: Partial<QueryDraftTerm>) {
         @update:value="change({ type: $event as 'and' | 'or' })"
       />
     </template>
+    <span v-if="fixed" class="query-fixed-label">{{ field ? t(field.label) : term.column }}</span>
     <a-select
+      v-else
       class="query-field"
       :value="term.column || undefined"
       :aria-label="fieldLabel"
       :placeholder="t('system.chooseQueryField')"
       :options="fieldOptions"
+      :disabled="fixed || disabled"
       allow-clear
       @update:value="emit('change', changeQueryField(term, String($event || ''), fields))"
     />
+    <span v-if="fixed" class="query-fixed-label">{{ t(`system.operator.${operator}`) }}</span>
     <a-select
+      v-else
       class="query-operator"
       :value="term.column ? operator || undefined : undefined"
       :aria-label="t('system.queryOperatorPosition', position)"
       :placeholder="t('system.chooseQueryOperator')"
-      :disabled="!term.column || !operatorOptions.length"
+      :disabled="disabled || fixed || !term.column || !operatorOptions.length"
       :options="operatorOptions"
       @update:value="emit('change', changeQueryOperator(term, String($event), fields))"
     />
-    <query-value
-      :model-value="term.value"
-      :field="field"
-      :operator="operator"
-      :disabled="!term.column || !operatorOptions.length"
-      :aria-label="t('system.queryValuePosition', position)"
-      @update:model-value="change({ value: $event })"
-      @search="emit('search')"
-    />
+    <slot name="value">
+      <query-value
+        :model-value="term.value"
+        :field="field"
+        :operator="operator"
+        :disabled="disabled || !term.column || !operatorOptions.length"
+        :get-popup-container="getPopupContainer"
+        :aria-label="fixed && field ? t(field.label) : t('system.queryValuePosition', position)"
+        @update:model-value="change({ value: $event })"
+        @search="emit('search')"
+      />
+    </slot>
     <a-button
       v-if="!compact"
       type="text"
@@ -126,6 +144,13 @@ function change(term: Partial<QueryDraftTerm>) {
   align-items: center;
   min-height: 32px;
   color: var(--color-text);
+}
+.query-fixed-label {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
 }
 .query-row > :deep(*) {
   min-width: 0;

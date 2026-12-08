@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -347,7 +348,9 @@ defineExpose({ canLeave })
                   }}
                 </h2>
                 <section v-if="state.mode.value === 'import'" class="token-file-stage">
-                  <p class="token-muted">{{ t('proto.tokenFileHint') }}</p>
+                  <help-tooltip :label="t('proto.feedbackHelp')">{{
+                    t('proto.tokenFileHint')
+                  }}</help-tooltip>
                   <input
                     ref="fileInput"
                     type="file"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   Alert as AAlert,
@@ -329,10 +330,9 @@ defineExpose({ canLeave, blocked })
               />
             </load-state>
           </details>
-          <details class="approval-help">
-            <summary>{{ t('proto.approvalHelp') }}</summary>
+          <help-tooltip :label="t('proto.approvalHelp')">
             <p>{{ t('proto.approvalScope') }}</p>
-          </details>
+          </help-tooltip>
         </template>
       </template>
     </load-state>

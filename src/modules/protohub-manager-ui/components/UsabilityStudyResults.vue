@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, ref, watch } from 'vue'
 import { Button as AButton, Pagination as APagination } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
@@ -44,7 +45,7 @@ watch(
       >
     </div>
     <template v-if="tab === 'summary'">
-      <p class="muted">{{ t('proto.studyCountsHint') }}</p>
+      <help-tooltip :label="t('proto.feedbackHelp')">{{ t('proto.studyCountsHint') }}</help-tooltip>
       <section v-for="(task, index) in aggregate.tasks" :key="index" class="study-aggregate-item">
         <h3>{{ task.title }}</h3>
         <dl class="study-counts">

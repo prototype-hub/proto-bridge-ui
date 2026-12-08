@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -153,13 +154,19 @@ function date(value: number) {
     timeStyle: 'short',
   }).format(value)
 }
+function applyFilters(values: Record<string, unknown>) {
+  state.filters.keyword = String(values.keyword ?? '').slice(0, 100)
+  state.filters.kind = values.kind === 'STATIC' || values.kind === 'MANUAL' ? values.kind : ''
+  state.filters.requirement =
+    values.requirement === 'yes' || values.requirement === 'no' ? values.requirement : ''
+}
 </script>
 <template>
   <a-drawer
     :open="!!revision && !!project"
     width="min(1120px, 100vw)"
     root-class-name="copy-inventory-drawer"
-    :closable="!state.busy.value && !state.unknown.value"
+    :closable="true"
     :keyboard="!state.busy.value && !state.unknown.value"
     :mask-closable="!state.busy.value && !state.unknown.value"
     @close="close"
@@ -285,59 +292,51 @@ function date(value: number) {
             </section>
             <div class="copy-layout">
               <section class="copy-review">
-                <a-form
-                  layout="vertical"
-                  class="copy-filters"
-                  name="copy-filter"
-                  @submit.prevent="filter()"
-                >
-                  <a-form-item :label="t('proto.copySearch')" html-for="copy-search"
-                    ><a-input
-                      id="copy-search"
-                      v-model:value="state.filters.keyword"
-                      name="copyKeyword"
-                      autocomplete="off"
-                      :maxlength="100"
-                      :disabled="state.locked.value || state.editing.value"
-                      allow-clear
-                  /></a-form-item>
-                  <a-form-item :label="t('proto.copyKind')" html-for="copy-kind"
-                    ><a-select
-                      id="copy-kind"
-                      v-model:value="state.filters.kind"
-                      :disabled="state.locked.value || state.editing.value"
-                      :options="[
+                <pro-query
+                  fixed
+                  :fields="[
+                    {
+                      key: 'keyword',
+                      label: 'proto.copySearch',
+                      type: 'text',
+                      termType: 'like',
+                      operators: ['like'],
+                    },
+                    {
+                      key: 'kind',
+                      label: 'proto.copyKind',
+                      type: 'select',
+                      termType: 'eq',
+                      operators: ['eq'],
+                      options: [
                         { value: '', label: t('proto.copyAllKinds') },
                         { value: 'STATIC', label: t('proto.copyStatic') },
                         { value: 'MANUAL', label: t('proto.copyManual') },
-                      ]"
-                  /></a-form-item>
-                  <a-form-item :label="t('proto.copyRequirementFilter')" html-for="copy-requirement"
-                    ><a-select
-                      id="copy-requirement"
-                      v-model:value="state.filters.requirement"
-                      :disabled="state.locked.value || state.editing.value"
-                      :options="[
+                      ],
+                    },
+                    {
+                      key: 'requirement',
+                      label: 'proto.copyRequirementFilter',
+                      type: 'select',
+                      termType: 'eq',
+                      operators: ['eq'],
+                      options: [
                         { value: '', label: t('proto.copyAllRequirements') },
                         { value: 'yes', label: t('proto.copyHasRequirement') },
                         { value: 'no', label: t('proto.copyNoRequirement') },
-                      ]"
-                  /></a-form-item>
-                  <div class="copy-actions">
-                    <a-button
-                      html-type="submit"
-                      :loading="state.loading.value"
-                      :disabled="state.locked.value || state.editing.value"
-                      >{{ t('proto.copyFilter') }}</a-button
-                    ><a-button
-                      v-if="state.filtered.value"
-                      type="text"
-                      :disabled="state.locked.value || state.editing.value"
-                      @click="filter(true)"
-                      >{{ t('proto.copyClearFilter') }}</a-button
-                    >
-                  </div>
-                </a-form>
+                      ],
+                    },
+                  ]"
+                  :values="{
+                    keyword: state.filters.keyword,
+                    kind: state.filters.kind,
+                    requirement: state.filters.requirement,
+                  }"
+                  :disabled="state.locked.value || !!state.editing.value"
+                  :loading="state.loading.value"
+                  @update:values="applyFilters"
+                  @search="filter()"
+                />
                 <div class="copy-list-heading">
                   <h3>
                     {{ t('proto.copyInventory') }}

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, defineAsyncComponent, nextTick, toRef, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -162,7 +163,7 @@ const columns = computed(() => [
       )
     "
     :width="assetsRevision || materialsRevision ? 'min(1100px, 100vw)' : 'min(800px, 100vw)'"
-    :closable="!approvalRevision"
+    :closable="true"
     :keyboard="!approvalPanel?.blocked"
     :mask-closable="!materialsRevision && !approvalPanel?.blocked"
     @close="closeDrawer"
@@ -211,12 +212,11 @@ const columns = computed(() => [
           t('proto.compareRevisions')
         }}</a-button>
       </div>
-      <details v-if="prototypeProject" class="history-help">
-        <summary>{{ t('proto.feedbackHelp') }}</summary>
+      <help-tooltip v-if="prototypeProject" :label="t('proto.feedbackHelp')">
         <p class="muted">
           {{ t('proto.revisionHistoryHint') }} {{ t('proto.compareSelectionHint') }}
         </p>
-      </details>
+      </help-tooltip>
       <load-state
         :loading="state.loading.value && !state.rows.value.length"
         :error="state.error.value"

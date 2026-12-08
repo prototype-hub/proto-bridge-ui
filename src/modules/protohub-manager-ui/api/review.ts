@@ -1,6 +1,7 @@
 import { config } from '@/shared/config'
 import { normalize } from '@/shared/api/client'
 import { ApiError } from '@/shared/api/errors'
+import { beginRequest } from '@/shared/api/request-activity'
 import { t, i18n } from '@/shared/i18n'
 import type { ReviewContext, ReviewChallenge } from '../types'
 
@@ -76,6 +77,7 @@ async function reviewFetch(
   signal?.addEventListener('abort', abort, { once: true })
   if (signal?.aborted) controller.abort()
   const timeout = setTimeout(abort, 30000)
+  const endRequest = beginRequest()
   try {
     const response = await fetch(url, {
       method,
@@ -119,6 +121,7 @@ async function reviewFetch(
       !!signal?.aborted,
     )
   } finally {
+    endRequest()
     clearTimeout(timeout)
     signal?.removeEventListener('abort', abort)
   }

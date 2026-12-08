@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, type PropType } from 'vue'
 import {
-  InputSearch as AInputSearch,
   Tree as ATree,
   Space as ASpace,
   Button as AButton,
@@ -38,9 +38,13 @@ const tree = computed(() => [
 </script>
 <template>
   <div class="stack">
-    <a-input-search
-      v-model:value="search"
-      :placeholder="t('common.name')"
+    <pro-query
+      fixed
+      :fields="[{ key: 'keyword', label: 'common.name', termType: 'like', operators: ['like'] }]"
+      :values="{ keyword: search }"
+      :loading="false"
+      :disabled="false"
+      @update:values="search = String($event.keyword ?? '')"
       @search="emit('search')"
     />
     <a-button v-if="admin" type="primary" block @click="emit('edit')">{{

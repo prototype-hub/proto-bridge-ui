@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
 import {
@@ -322,6 +323,15 @@ onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', unload)
 })
 defineExpose({ canLeave })
+function applyPageFilters(values: Record<string, unknown>) {
+  search.value = String(values.search ?? '')
+  entryOnly.value = values.entryOnly === 'entry'
+}
+function applyRelationFilters(values: Record<string, unknown>) {
+  state.keyword.value = String(values.keyword ?? '').slice(0, 120)
+  state.direction.value =
+    values.direction === 'incoming' || values.direction === 'outgoing' ? values.direction : 'all'
+}
 </script>
 <template>
   <teleport to="body">
@@ -397,21 +407,35 @@ defineExpose({ canLeave })
         <div v-if="!state.denied.value" class="trace-body">
           <aside class="trace-pages" :aria-label="t('proto.tracePages')">
             <h2>{{ t('proto.tracePages') }}</h2>
-            <a-input
-              v-model:value="search"
-              :aria-label="t('proto.traceFindPage')"
-              :placeholder="t('proto.traceFindPage')"
-              name="tracePageSearch"
-              autocomplete="off"
-              allow-clear
+            <pro-query
+              :get-popup-container="popupContainer"
+              fixed
+              :fields="[
+                {
+                  key: 'search',
+                  label: 'proto.traceFindPage',
+                  type: 'text',
+                  termType: 'like',
+                  operators: ['like'],
+                },
+                {
+                  key: 'entryOnly',
+                  label: 'proto.tracePages',
+                  type: 'select',
+                  termType: 'eq',
+                  operators: ['eq'],
+                  options: [
+                    { value: 'all', label: t('proto.traceAllPages') },
+                    { value: 'entry', label: t('proto.traceEntryPages') },
+                  ],
+                },
+              ]"
+              :values="{ search, entryOnly: entryOnly ? 'entry' : 'all' }"
+              :disabled="false"
+              :loading="false"
+              @update:values="applyPageFilters"
+              @search="() => {}"
             />
-            <div class="trace-page-filter">
-              <button :aria-pressed="!entryOnly" @click="entryOnly = false">
-                {{ t('proto.traceAllPages') }}</button
-              ><button :aria-pressed="entryOnly" @click="entryOnly = true">
-                {{ t('proto.traceEntryPages') }}
-              </button>
-            </div>
             <p v-if="!visiblePages.length" class="trace-empty">{{ t('proto.traceNoPages') }}</p>
             <ul>
               <li v-for="row in visiblePages" :key="row.pageId">
@@ -633,28 +657,36 @@ defineExpose({ canLeave })
               </form>
               <template v-else-if="tab === 'relations'">
                 <div class="trace-toolbar">
-                  <form class="trace-query" @submit.prevent="state.queryRelations()">
-                    <a-input
-                      v-model:value="state.keyword.value"
-                      :aria-label="t('proto.traceSearch')"
-                      :placeholder="t('proto.traceSearch')"
-                      name="traceRelationSearch"
-                      autocomplete="off"
-                      :maxlength="120"
-                      allow-clear
-                    /><a-select
-                      v-model:value="state.direction.value"
-                      :get-popup-container="popupContainer"
-                      :aria-label="t('proto.traceRelations')"
-                      :options="[
-                        { value: 'all', label: t('proto.traceBoth') },
-                        { value: 'outgoing', label: t('proto.traceOutgoing') },
-                        { value: 'incoming', label: t('proto.traceIncoming') },
-                      ]"
-                    /><a-button html-type="submit" :disabled="state.locked.value">{{
-                      t('proto.traceSearchAction')
-                    }}</a-button>
-                  </form>
+                  <pro-query
+                    :get-popup-container="popupContainer"
+                    fixed
+                    :fields="[
+                      {
+                        key: 'keyword',
+                        label: 'proto.traceSearch',
+                        type: 'text',
+                        termType: 'like',
+                        operators: ['like'],
+                      },
+                      {
+                        key: 'direction',
+                        label: 'proto.traceRelations',
+                        type: 'select',
+                        termType: 'eq',
+                        operators: ['eq'],
+                        options: [
+                          { value: 'all', label: t('proto.traceBoth') },
+                          { value: 'outgoing', label: t('proto.traceOutgoing') },
+                          { value: 'incoming', label: t('proto.traceIncoming') },
+                        ],
+                      },
+                    ]"
+                    :values="{ keyword: state.keyword.value, direction: state.direction.value }"
+                    :disabled="state.locked.value"
+                    :loading="state.loading.value"
+                    @update:values="applyRelationFilters"
+                    @search="state.queryRelations()"
+                  />
                   <a-button v-if="state.canEdit.value" type="primary" @click="start('relation')"
                     ><plus-outlined aria-hidden="true" />{{ t('proto.traceNewRelation') }}</a-button
                   >

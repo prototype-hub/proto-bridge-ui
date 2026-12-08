@@ -1,3 +1,4 @@
+import { Select } from 'ant-design-vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { h, ref } from 'vue'
@@ -92,7 +93,7 @@ it('uses server totals, collected history and real project drill-downs', async (
 })
 it('switches the reporting period through the existing route and requests that window', async () => {
   const { wrapper, router } = await view()
-  await wrapper.findAll('input[type="radio"]')[1]!.setValue(true)
+  wrapper.findComponent(Select).vm.$emit('update:value', 30)
   await flushPromises()
   expect(router.currentRoute.value.query.days).toBe('30')
   expect(request.get).toHaveBeenLastCalledWith(

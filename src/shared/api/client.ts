@@ -4,6 +4,7 @@ import { token } from '@/shared/auth/token'
 import { i18n, t } from '@/shared/i18n'
 import { ApiError, isRecord } from './errors'
 import type { ApiResponse, BinaryResponse, RequestOptions } from './types'
+import { beginRequest } from './request-activity'
 
 export function normalize<T>(data: unknown, status = 200): ApiResponse<T> {
   if (isRecord(data) && ('success' in data || 'result' in data)) {
@@ -123,6 +124,7 @@ export function createClient(authenticated: boolean, transport?: AxiosInstance) 
     if (accessToken) headers.set(config.tokenHeader, accessToken)
     headers.set(config.languageHeader, i18n.global.locale.value === 'zh' ? 'zh-CN' : 'en-US')
     if (data instanceof FormData) headers.delete('Content-Type')
+    const endRequest = beginRequest()
     try {
       const response = await http.request<T>({
         ...options,
@@ -193,6 +195,7 @@ export function createClient(authenticated: boolean, transport?: AxiosInstance) 
       show(error, options)
       throw error
     } finally {
+      endRequest()
       active.delete(controller)
       options.signal?.removeEventListener?.('abort', abort)
       if (options.requestKey && pending.get(options.requestKey) === controller)

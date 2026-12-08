@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 defineOptions({ name: 'RevisionCompareView' })
 import { computed, ref, watch } from 'vue'
 import { extensions, type ComparisonToolContext } from '@/app/modules/extensions'
@@ -94,10 +95,9 @@ const pagination = (kind: 'pages' | 'files') => ({
         t('proto.compareCopyLink')
       }}</a-button>
     </header>
-    <details class="comparison-guide">
-      <summary>{{ t('proto.compareMethod') }}</summary>
+    <help-tooltip :label="t('proto.compareMethod')">
       <p>{{ t('proto.compareHint') }}</p>
-    </details>
+    </help-tooltip>
     <load-state
       :loading="state.loading.value && !state.data.value"
       :error="state.error.value"

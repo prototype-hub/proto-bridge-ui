@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 defineOptions({ name: 'PrototypeLicenseView' })
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
@@ -233,7 +234,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
             <div class="license-advanced-heading">
               <div>
                 <h2 id="license-advanced-title">{{ t('proto.licenseAdvancedTitle') }}</h2>
-                <p class="license-secondary">{{ t('proto.licenseAdvancedSeparate') }}</p>
+                <help-tooltip
+                  :label="t('proto.licenseAbout')"
+                  :text="t('proto.licenseAdvancedSeparate')"
+                />
               </div>
               <strong class="license-advanced-state">{{
                 t(`proto.licenseAdvanced_${advanced.status}`)
@@ -301,7 +305,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
             <h2 id="license-import-title" ref="importHeading" tabindex="-1">
               {{ t('proto.licenseImportTitle') }}
             </h2>
-            <p class="license-secondary">{{ t('proto.licenseImportHint') }}</p>
+            <help-tooltip :label="t('proto.licenseAbout')" :text="t('proto.licenseImportHint')" />
             <a-alert
               v-if="!data.trustConfigured"
               class="license-trust"
@@ -382,7 +386,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
           <slot name="installation" :status="data" :download-request="downloadRequest">
             <details class="license-installation">
               <summary>{{ t('proto.licenseInstallation') }}</summary>
-              <p class="license-secondary">{{ t('proto.licenseInstallationHint') }}</p>
+              <help-tooltip
+                :label="t('proto.licenseAbout')"
+                :text="t('proto.licenseInstallationHint')"
+              />
               <dl class="license-identity">
                 <div>
                   <dt>{{ t('proto.licenseInstallationId') }}</dt>
@@ -394,8 +401,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
                   t('proto.licenseDownloadRequest')
                 }}</a-button
               >
-              <details class="license-help">
-                <summary>{{ t('proto.licenseAbout') }}</summary>
+              <help-tooltip :label="t('proto.licenseAbout')">
                 <p>
                   {{
                     t('proto.licenseFreeHint', {
@@ -406,7 +412,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
                 </p>
                 <p>{{ t('proto.licenseOfflineHint') }}</p>
                 <p>{{ t('proto.licenseRestoreHint') }}</p>
-              </details>
+              </help-tooltip>
             </details>
           </slot>
         </div>
@@ -431,8 +437,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
               <dd>{{ date(data.acceptedCredential.acceptedAt) }}</dd>
             </div>
           </dl>
-          <details class="license-help">
-            <summary>{{ t('proto.licenseShowClaims') }}</summary>
+          <help-tooltip :label="t('proto.licenseShowClaims')">
             <p>{{ t('proto.licenseVerifiedOnly') }}</p>
             <dl class="license-claims">
               <div>
@@ -482,7 +487,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
                 </div>
               </template>
             </dl>
-          </details>
+          </help-tooltip>
         </section>
       </template>
     </template>

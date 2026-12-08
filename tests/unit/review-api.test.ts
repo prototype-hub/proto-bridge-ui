@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { reviewApi } from '@/modules/protohub-manager-ui/api/review'
+import { pendingRequests } from '@/shared/api/request-activity'
+import { reviewImageRequest, reviewApi } from '@/modules/protohub-manager-ui/api/review'
 import { config } from '@/shared/config'
 const grant = { token: 'share/id', revisionId: 'r1', accessKey: 'public-grant' }
 beforeEach(() =>
@@ -115,4 +116,37 @@ it('creates an unverified identity only through its explicit CSRF action, with n
     company: 'Self declared',
   })
   expect(fetch).toHaveBeenCalledOnce()
+})
+
+it.each(['json', 'image'] as const)(
+  'tracks native review %s requests until the body is read',
+  async (kind) => {
+    let finish!: (value: unknown) => void
+    const body = new Promise((resolve) => {
+      finish = resolve
+    })
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'Content-Type': 'image/png' }),
+      json: () => body,
+      blob: () => body,
+    } as unknown as Response)
+    const pending =
+      kind === 'json' ? reviewApi.context(grant) : reviewImageRequest(grant, 'images', {}, 'csrf')
+    await Promise.resolve()
+    expect(pendingRequests.value).toBe(1)
+    finish(kind === 'json' ? { success: true, result: {} } : new Blob(['png']))
+    await pending
+    expect(pendingRequests.value).toBe(0)
+  },
+)
+it('ends native review activity on failure without changing cookie/redirect protections', async () => {
+  vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'))
+  await expect(reviewApi.context(grant)).rejects.toThrow()
+  expect(pendingRequests.value).toBe(0)
+  expect(vi.mocked(fetch).mock.calls[0]![1]).toMatchObject({
+    credentials: 'same-origin',
+    redirect: 'error',
+  })
 })

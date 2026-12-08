@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, ref, toRef, watch, type PropType } from 'vue'
 import { contentType } from '@/app/modules/extensions'
 import {
@@ -219,8 +220,7 @@ const beforeUpload = (selected: File) => {
         />
         <p class="muted">{{ t('proto.materialSourceDeclared') }}</p>
       </details>
-      <details v-if="isPrototype" class="import-details import-help">
-        <summary>{{ t('proto.importGuide') }}</summary>
+      <help-tooltip v-if="isPrototype" :label="t('proto.importGuide')">
         <p class="muted">
           {{
             t('proto.folderHint', {
@@ -230,7 +230,7 @@ const beforeUpload = (selected: File) => {
             })
           }}
         </p>
-      </details>
+      </help-tooltip>
       <template v-if="phase === 'uploading'">
         <a-progress :percent="progress" status="active" />
         <p role="status">{{ t(progress === 100 ? 'proto.processing' : 'proto.uploading') }}</p>

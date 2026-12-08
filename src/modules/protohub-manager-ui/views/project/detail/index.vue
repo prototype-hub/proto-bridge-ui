@@ -562,6 +562,25 @@ watch(
   align-items: center;
   gap: var(--space-2);
 }
+.version-actions :deep(.ant-btn) {
+  height: 32px;
+  min-height: 32px;
+  border-color: transparent;
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text);
+}
+.version-actions :deep(.ant-btn:not(:disabled):hover) {
+  background: var(--color-primary-bg, #e6f4ff);
+  color: var(--color-primary);
+}
+.version-actions :deep(.ant-btn:disabled) {
+  color: var(--color-muted);
+}
+.version-actions :deep(.ant-btn-dangerous) {
+  color: var(--color-error, #ff4d4f);
+}
 .version-created {
   color: var(--color-muted);
   font-size: var(--text-small);

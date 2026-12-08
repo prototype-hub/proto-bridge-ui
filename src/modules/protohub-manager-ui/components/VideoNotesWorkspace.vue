@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, toRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -123,7 +124,7 @@ defineExpose({ canLeave: state.canLeave, blocked: state.blocked })
   <a-drawer
     :open="true"
     width="min(1240px, 100vw)"
-    :closable="false"
+    :closable="true"
     :mask-closable="false"
     :keyboard="!state.busy.value"
     root-class-name="video-notes-drawer"
@@ -377,7 +378,7 @@ defineExpose({ canLeave: state.canLeave, blocked: state.blocked })
                 t('proto.videoChooseFile')
               }}</a-button>
               <p v-if="state.file.value" class="video-filename">{{ state.file.value.name }}</p>
-              <p class="video-file-hint">
+              <help-tooltip :label="t('proto.feedbackHelp')">
                 {{
                   t(
                     state.mode.value === 'caption'
@@ -385,7 +386,7 @@ defineExpose({ canLeave: state.canLeave, blocked: state.blocked })
                       : 'proto.videoFileHint',
                   )
                 }}
-              </p></a-form-item
+              </help-tooltip></a-form-item
             >
             <a-form-item v-if="state.mode.value === 'upload'"
               ><a-checkbox

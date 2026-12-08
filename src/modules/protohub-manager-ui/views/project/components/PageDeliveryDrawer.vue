@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue'
 import {
   Alert as AAlert,
@@ -119,7 +120,7 @@ watch(state.invalid, async (value) => {
     :title="t('proto.pageDelivery')"
     width="min(800px, 100vw)"
     root-class-name="page-delivery-drawer"
-    :closable="false"
+    :closable="true"
     :keyboard="!state.busy.value && !state.unknown.value"
     :mask-closable="!state.busy.value && !state.unknown.value"
     @close="leave(() => emit('close'))"
@@ -142,11 +143,10 @@ watch(state.invalid, async (value) => {
           >{{ t('proto.deliveryFixed') }} · <span translate="no">{{ revision?.id }}</span></span
         >
       </header>
-      <details class="delivery-help">
-        <summary>{{ t('proto.feedbackHelp') }}</summary>
+      <help-tooltip :label="t('proto.feedbackHelp')">
         <p>{{ t('proto.deliveryScope') }}</p>
         <p>{{ t('proto.deliveryIndependent') }}</p>
-      </details>
+      </help-tooltip>
       <a-alert
         v-if="state.error.value"
         type="error"
@@ -177,7 +177,9 @@ watch(state.invalid, async (value) => {
               {{ t(`proto.deliveryState_${value}`) }}
             </option>
           </select>
-          <p class="muted">{{ t('proto.deliveryListHint') }}</p>
+          <help-tooltip :label="t('proto.feedbackHelp')">{{
+            t('proto.deliveryListHint')
+          }}</help-tooltip>
         </div>
         <template v-if="state.selectedPageId.value">
           <a-alert

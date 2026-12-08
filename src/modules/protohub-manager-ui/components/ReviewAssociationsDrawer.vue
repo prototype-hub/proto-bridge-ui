@@ -85,7 +85,7 @@ watch(
     :title="t('proto.associationTitle')"
     width="min(860px, 100vw)"
     root-class-name="review-associations-drawer"
-    :closable="false"
+    :closable="true"
     :mask-closable="!blocked"
     :keyboard="!blocked"
     @close="back"

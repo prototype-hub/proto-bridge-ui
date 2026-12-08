@@ -1,12 +1,8 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import {
-  Button as AButton,
-  Input as AInput,
-  Select as ASelect,
-  TreeSelect as ATreeSelect,
-  Pagination as APagination,
-} from 'ant-design-vue'
+import { Button as AButton, Select as ASelect, Pagination as APagination } from 'ant-design-vue'
+import type { QueryField, QueryOption } from '@/shared/api/types'
 import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import DesignTokenIssues from './DesignTokenIssues.vue'
@@ -68,6 +64,46 @@ const setOptions = computed(() => [
   { value: '', label: t('proto.tokenAllSets') },
   ...props.document.sets.map((set) => ({ value: set.name, label: set.name })),
 ])
+const queryFields = computed<QueryField[]>(() => {
+  function groups(nodes: GroupNode[]): QueryOption[] {
+    return nodes.map((node) => ({
+      label: node.title,
+      value: node.value,
+      children: groups(node.children),
+    }))
+  }
+  return [
+    { key: 'keyword', label: 'proto.tokenSearch', termType: 'like', operators: ['like'] },
+    {
+      key: 'group',
+      label: 'proto.tokenGroups',
+      type: 'treeSelect',
+      termType: 'eq',
+      operators: ['eq'],
+      options: groups(groupTree.value),
+    },
+    ...(props.document.sets.length
+      ? [
+          {
+            key: 'set',
+            label: 'proto.tokenSets',
+            type: 'select' as const,
+            termType: 'eq',
+            operators: ['eq'],
+            options: setOptions.value,
+          },
+        ]
+      : []),
+    {
+      key: 'type',
+      label: 'proto.tokenType',
+      type: 'select',
+      termType: 'eq',
+      operators: ['eq'],
+      options: typeOptions.value,
+    },
+  ]
+})
 watch(query, () => {
   page.value = 1
 })
@@ -118,6 +154,12 @@ function canFollow(path: string[] | null) {
     !!path && props.document.tokens.some((item) => tokenPathKey(item.path) === tokenPathKey(path))
   )
 }
+function applyQuery(values: Record<string, unknown>) {
+  query.keyword = String(values.keyword ?? '').slice(0, 160)
+  query.group = String(values.group ?? '')
+  query.set = String(values.set ?? '')
+  query.type = String(values.type ?? '*')
+}
 </script>
 <template>
   <div class="token-explorer" :data-token-detail="mobileDetail" :aria-busy="loading">
@@ -163,39 +205,14 @@ function canFollow(path: string[] | null) {
     />
     <div class="token-explorer-body">
       <section class="token-results-pane">
-        <div class="token-filters">
-          <a-input
-            v-model:value="query.keyword"
-            :aria-label="t('proto.tokenSearch')"
-            :placeholder="t('proto.tokenSearch')"
-            :maxlength="160"
-            allow-clear
-          />
-          <a-tree-select
-            :value="query.group || undefined"
-            :tree-data="groupTree"
-            :placeholder="t('proto.tokenAllGroups')"
-            :aria-label="t('proto.tokenGroups')"
-            :get-popup-container="popupContainer"
-            allow-clear
-            show-search
-            tree-node-filter-prop="title"
-            @change="query.group = typeof $event === 'string' ? $event : ''"
-          />
-          <a-select
-            v-if="document.sets.length"
-            v-model:value="query.set"
-            :options="setOptions"
-            :aria-label="t('proto.tokenSets')"
-            :get-popup-container="popupContainer"
-          />
-          <a-select
-            v-model:value="query.type"
-            :options="typeOptions"
-            :aria-label="t('proto.tokenType')"
-            :get-popup-container="popupContainer"
-          />
-        </div>
+        <pro-query
+          :get-popup-container="popupContainer"
+          fixed
+          :fields="queryFields"
+          :values="query"
+          @update:values="applyQuery"
+          @search="() => {}"
+        />
         <details v-if="selectedGroup || selectedSet" class="token-group-info">
           <summary>
             {{ selectedGroup ? tokenPathLabel(selectedGroup.path) || '/' : selectedSet?.name }}

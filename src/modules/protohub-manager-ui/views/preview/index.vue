@@ -924,7 +924,7 @@ function locateAnchor(anchor: ReviewAnchor) {
     :open="approvalOpen && assetsAllowed"
     :title="t('proto.approvalTitle')"
     width="min(800px, 100vw)"
-    :closable="false"
+    :closable="true"
     :keyboard="!approvalPanel?.blocked"
     :mask-closable="!approvalPanel?.blocked"
     @close="closeApproval"

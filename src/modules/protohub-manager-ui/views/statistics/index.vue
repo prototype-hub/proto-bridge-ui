@@ -1,14 +1,10 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 defineOptions({ name: 'PrototypeStatisticsView' })
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import {
-  Button as AButton,
-  RadioGroup as ARadioGroup,
-  RadioButton as ARadioButton,
-  Skeleton as ASkeleton,
-  Result as AResult,
-} from 'ant-design-vue'
+import { Button as AButton, Skeleton as ASkeleton, Result as AResult } from 'ant-design-vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '@/app/stores/session'
@@ -112,21 +108,35 @@ watch(
     >
     <div class="statistics-controls">
       <div>
-        <p class="statistics-scope">{{ t('proto.statisticsScope') }}</p>
+        <help-tooltip :label="t('proto.feedbackHelp')">{{
+          t('proto.statisticsScope')
+        }}</help-tooltip>
         <p v-if="data" class="statistics-range">
           {{ dateLabel(data.fromDate) }} – {{ dateLabel(data.toDate) }} · {{ data.timeZone }}
         </p>
       </div>
       <div class="statistics-actions">
-        <a-radio-group
-          :value="days"
-          :aria-label="t('proto.statisticsPeriod')"
-          @change="changeDays($event.target.value)"
-          ><a-radio-button :value="7">{{ t('proto.statisticsSevenDays') }}</a-radio-button
-          ><a-radio-button :value="30">{{
-            t('proto.statisticsThirtyDays')
-          }}</a-radio-button></a-radio-group
-        ><a-button :loading="resource.loading.value" @click="resource.load"
+        <pro-query
+          fixed
+          :fields="[
+            {
+              key: 'days',
+              label: 'proto.statisticsPeriod',
+              type: 'select',
+              termType: 'eq',
+              operators: ['eq'],
+              options: [
+                { value: 7, label: t('proto.statisticsSevenDays') },
+                { value: 30, label: t('proto.statisticsThirtyDays') },
+              ],
+            },
+          ]"
+          :values="{ days }"
+          :loading="resource.loading.value"
+          @update:values="changeDays($event.days === 30 ? 30 : 7)"
+          @search="resource.load"
+        />
+        <a-button :loading="resource.loading.value" @click="resource.load"
           ><reload-outlined aria-hidden="true" />{{ t('common.refresh') }}</a-button
         >
       </div>
@@ -166,7 +176,8 @@ watch(
               metric.value === null ? t('proto.statisticsNotAuthorized') : numberLabel(metric.value)
             }}
           </dd>
-          <p>{{ metric.value === null ? t('proto.statisticsPermissionHint') : metric.hint }}</p>
+          <p v-if="metric.value === null">{{ t('proto.statisticsPermissionHint') }}</p>
+          <help-tooltip v-else :label="metric.label" :text="metric.hint" />
         </div>
       </dl>
       <section v-if="data.projectCount === 0" class="panel statistics-empty">
@@ -179,7 +190,9 @@ watch(
           <header class="statistics-section-header">
             <div>
               <h2 id="statistics-trend-title">{{ t('proto.statisticsTrend') }}</h2>
-              <p>{{ t('proto.statisticsManagedScope') }}</p>
+              <help-tooltip :label="t('proto.feedbackHelp')">{{
+                t('proto.statisticsManagedScope')
+              }}</help-tooltip>
             </div>
             <strong v-if="data.visits !== null" class="statistics-total">{{
               t('proto.statisticsTotal', { count: numberLabel(data.visits) })
@@ -197,7 +210,9 @@ watch(
           <header class="statistics-section-header">
             <div>
               <h2 id="statistics-ranking-title">{{ t('proto.statisticsRanking') }}</h2>
-              <p>{{ t('proto.statisticsRankingScope') }}</p>
+              <help-tooltip :label="t('proto.feedbackHelp')">{{
+                t('proto.statisticsRankingScope')
+              }}</help-tooltip>
             </div>
           </header>
           <p v-if="data.ranking === null" class="statistics-permission">

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ProQuery from '@/shared/components/ProQuery.vue'
+import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, onMounted, onScopeDispose, ref, toRef, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useSession } from '@/app/stores/session'
@@ -234,24 +236,30 @@ defineExpose({ canLeave: state.canLeave })
           >
         </div>
         <div class="materials-toolbar">
-          <label for="material-type">
-            <span id="material-type-label">{{ t('proto.materialFilter') }}</span>
-            <select
-              id="material-type"
-              name="materialType"
-              aria-labelledby="material-type-label"
-              :value="state.filter.value"
-              :disabled="state.blocked.value"
-              @change="
-                state.changeFilter(($event.target as HTMLSelectElement).value as MaterialType | '')
-              "
-            >
-              <option value="">{{ t('proto.materialAll') }}</option>
-              <option value="image">{{ t('proto.materialImage') }}</option>
-              <option value="document">{{ t('proto.materialDocument') }}</option>
-              <option value="link">{{ t('proto.materialLink') }}</option>
-            </select>
-          </label>
+          <pro-query
+            fixed
+            :fields="[
+              {
+                key: 'type',
+                label: 'proto.materialFilter',
+                type: 'select',
+                termType: 'eq',
+                operators: ['eq'],
+                options: [
+                  { value: '', label: t('proto.materialAll') },
+                  { value: 'image', label: t('proto.materialImage') },
+                  { value: 'document', label: t('proto.materialDocument') },
+                  { value: 'link', label: t('proto.materialLink') },
+                ],
+              },
+            ]"
+            :values="{ type: state.filter.value }"
+            :disabled="state.blocked.value"
+            :loading="state.loading.value"
+            @update:values="state.changeFilter(String($event.type ?? '') as MaterialType | '')"
+            @search="state.load"
+          />
+
           <div v-if="editable" class="materials-add-actions">
             <a-button
               ref="linkTrigger"
@@ -507,10 +515,9 @@ defineExpose({ canLeave: state.canLeave })
                 </p>
               </template>
             </template>
-            <details class="materials-help material-text-limits">
-              <summary>{{ t('proto.materialTextGuide') }}</summary>
+            <help-tooltip :label="t('proto.materialTextGuide')">
               <p class="muted">{{ t('proto.materialTextLimits') }}</p>
-            </details>
+            </help-tooltip>
           </section>
           <details
             v-if="state.selected.value.materialType !== 'link'"
@@ -586,12 +593,16 @@ defineExpose({ canLeave: state.canLeave })
               :aria-label="t('proto.materialChoose')"
               @change="state.choose(($event.target as HTMLInputElement).files?.[0])"
             />
-            <p class="muted">{{ t('proto.materialUploadHint') }}</p>
+            <help-tooltip :label="t('proto.feedbackHelp')">{{
+              t('proto.materialUploadHint')
+            }}</help-tooltip>
             <p v-if="state.file.value" class="material-file-selected" role="status">
               <strong>{{ state.file.value.name }}</strong> · {{ size(state.file.value.size) }}
             </p>
           </template>
-          <p v-if="linkForm" class="muted">{{ t('proto.materialLinkHint') }}</p>
+          <help-tooltip v-if="linkForm" :label="t('proto.feedbackHelp')">{{
+            t('proto.materialLinkHint')
+          }}</help-tooltip>
           <p v-if="state.mode.value === 'source' && !state.selected.value" class="muted">
             {{ t('proto.materialSourceMissingHint') }}
           </p>
