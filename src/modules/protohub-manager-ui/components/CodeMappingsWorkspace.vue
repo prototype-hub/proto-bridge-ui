@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
@@ -7,6 +6,7 @@ import {
   Button as AButton,
   Checkbox as ACheckbox,
   Input as AInput,
+  InputSearch as AInputSearch,
   Textarea as ATextarea,
   Select as ASelect,
   Pagination as APagination,
@@ -478,20 +478,17 @@ defineExpose({ canLeave })
             <template v-if="state.mode.value === 'browse'">
               <div class="code-browser">
                 <section class="code-list" :aria-label="t('proto.codeMappings')">
-                  <pro-query
-                    :get-popup-container="popupContainer"
-                    target="prototype-code-mappings"
-                    :fields="[
-                      {
-                        key: 'keyword',
-                        label: 'proto.codeSearch',
-                        type: 'text',
-                        termType: 'like',
-                      },
-                    ]"
+                  <a-input-search
+                    v-model:value="state.keyword.value"
+                    type="search"
+                    name="codeSearch"
+                    autocomplete="off"
+                    :aria-label="t('proto.codeSearch')"
+                    :placeholder="t('proto.codeSearch')"
+                    allow-clear
                     :disabled="state.locked.value"
                     :loading="state.loading.value"
-                    @search="state.query(0, $event)"
+                    @search="state.query(0)"
                   />
                   <div v-if="state.selectedIds.value.length" class="code-selection">
                     <a-button :disabled="state.locked.value" @click="exportSelected"

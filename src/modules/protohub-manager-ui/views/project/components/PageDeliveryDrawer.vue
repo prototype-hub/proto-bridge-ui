@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import ProQuery from '@/shared/components/ProQuery.vue'
-import type { Query } from '@/shared/api/types'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
-import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, toRef, useId, watch } from 'vue'
 import {
   Alert as AAlert,
   Button as AButton,
@@ -10,6 +8,7 @@ import {
   Form as AForm,
   FormItem as AFormItem,
   InputSearch as AInputSearch,
+  Select as ASelect,
   Modal,
   Pagination as APagination,
   Tag as ATag,
@@ -18,7 +17,13 @@ import {
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { useSession } from '@/app/stores/session'
-import type { PageDeliveryCandidate, Project, Revision } from '@/modules/protohub-manager-ui/types'
+import { pendingRequests } from '@/shared/api/request-activity'
+import type {
+  PageDeliveryCandidate,
+  PageDeliveryState,
+  Project,
+  Revision,
+} from '@/modules/protohub-manager-ui/types'
 import {
   deliveryStates,
   usePageDeliveries,
@@ -27,6 +32,7 @@ import LoadState from '@/shared/components/LoadState.vue'
 
 const props = defineProps<{ project?: Project; revision?: Revision; pageId?: string }>()
 const emit = defineEmits<{ close: [] }>()
+const filterId = useId()
 const { t } = useI18n()
 const session = useSession()
 const [modal, ModalContextHolder] = Modal.useModal()
@@ -84,8 +90,8 @@ function leave(action: () => void) {
 function selectPage(pageId: string) {
   leave(() => state.selectPage(pageId))
 }
-function changeFilter(query: Query) {
-  leave(() => state.changeFilter(query))
+function changeFilter(value?: PageDeliveryState) {
+  leave(() => state.changeFilter(value))
 }
 onBeforeRouteLeave(confirmLeave)
 onBeforeRouteUpdate(confirmLeave)
@@ -97,10 +103,18 @@ function unload(event: BeforeUnloadEvent) {
 }
 window.addEventListener('beforeunload', unload)
 onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
-watch(state.current, async (value, previous) => {
-  if (value && value.pageId !== previous?.pageId) {
+let focusedPage = ''
+watch([state.current, state.detailLoading, pendingRequests], async ([value, loading, pending]) => {
+  if (!value) {
+    focusedPage = ''
+    return
+  }
+  const page = `${value.revisionId}:${value.pageId}`
+  if (!loading && !pending && page !== focusedPage) {
     await nextTick()
+    if (state.current.value !== value || state.detailLoading.value || pendingRequests.value) return
     heading.value?.focus()
+    if (document.activeElement === heading.value) focusedPage = page
   }
 })
 watch(state.invalid, async (value) => {
@@ -162,23 +176,20 @@ watch(state.invalid, async (value) => {
               t('proto.deliveryListHint')
             }}</help-tooltip>
           </h3>
-          <pro-query
-            target="prototype-page-deliveries"
-            :fields="[
-              {
-                key: 'state',
-                label: 'proto.deliveryFilter',
-                type: 'select',
-                operators: ['eq', 'not', 'in', 'nin'],
-                options: deliveryStates.map((value) => ({
-                  value,
-                  label: t(`proto.deliveryState_${value}`),
-                })),
-              },
+          <label :for="filterId" hidden>{{ t('proto.deliveryFilter') }}</label>
+          <a-select
+            :id="filterId"
+            :value="state.filter.value || ''"
+            :options="[
+              { value: '', label: t('proto.deliveryAll') },
+              ...deliveryStates.map((value) => ({
+                value,
+                label: t(`proto.deliveryState_${value}`),
+              })),
             ]"
             :disabled="state.busy.value || state.unknown.value"
             :loading="state.loading.value"
-            @search="changeFilter"
+            @change="changeFilter(($event || undefined) as PageDeliveryState | undefined)"
           />
         </div>
         <template v-if="state.selectedPageId.value">

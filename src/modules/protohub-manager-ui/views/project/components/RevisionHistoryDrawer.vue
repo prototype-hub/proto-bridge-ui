@@ -178,7 +178,6 @@ const columns = computed(() => [
       ref="approvalPanel"
       :project="project"
       :revision="approvalRevision"
-      @close="finishApproval"
     />
     <revision-materials-panel
       v-if="prototypeProject && materialsRevision"

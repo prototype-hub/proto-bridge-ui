@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { CloseOutlined } from '@ant-design/icons-vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
-import ProQuery from '@/shared/components/ProQuery.vue'
-import type { Query } from '@/shared/api/types'
 import { compileQueryPredicate } from '@/shared/utils/query-evaluator'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
@@ -11,6 +9,7 @@ import {
   Button as AButton,
   Modal,
   Pagination as APagination,
+  InputSearch as AInputSearch,
 } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '@/app/stores/session'
@@ -39,13 +38,17 @@ const state = useDeliveryDocument(scope, locale)
 const root = ref<HTMLElement>(),
   step = ref(0)
 const pageMatches = ref<ReturnType<typeof compileQueryPredicate>>(() => true)
+const pageKeyword = ref('')
 const pageQueryError = ref('')
-function searchPages(input: Query) {
+function searchPages(value: string) {
   pageQueryError.value = ''
   try {
-    pageMatches.value = compileQueryPredicate(input.terms, {
-      keyword: { type: 'text', operators: ['like'] },
-    })
+    pageMatches.value = compileQueryPredicate(
+      value
+        ? [{ column: 'keyword', termType: 'like', value: `%${value.replace(/^%|%$/g, '')}%` }]
+        : [],
+      { keyword: { type: 'text', operators: ['like'] } },
+    )
   } catch {
     pageMatches.value = () => false
     pageQueryError.value = t('common.invalid')
@@ -327,9 +330,14 @@ defineExpose({ canLeave })
           </ol>
           <template v-if="step === 0">
             <h3>{{ t('proto.documentAddPage') }}</h3>
-            <pro-query
-              target="prototype-document-pages"
-              :fields="[{ key: 'keyword', label: 'proto.documentFindPages', operators: ['like'] }]"
+            <a-input-search
+              v-model:value="pageKeyword"
+              type="search"
+              name="documentPageSearch"
+              autocomplete="off"
+              :aria-label="t('proto.documentFindPages')"
+              :placeholder="t('proto.documentFindPages')"
+              allow-clear
               :disabled="state.busy.value"
               @search="searchPages"
             />

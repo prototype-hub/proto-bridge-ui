@@ -61,8 +61,7 @@ test.beforeEach(async ({ request }) => {
 for (const locale of ['zh', 'en'] as const)
   for (const width of [1440, 390])
     test(`F06 approval publication ${locale} ${width}`, async ({ page }) => {
-      const l = protoLocales[locale],
-        close = locale === 'zh' ? '关闭' : 'Close'
+      const l = protoLocales[locale]
       const errors: string[] = []
       page.on('pageerror', (e) => errors.push(e.message))
       await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
@@ -77,13 +76,20 @@ for (const locale of ['zh', 'en'] as const)
       const panel = page.getByRole('dialog', { name: l.approvalTitle, exact: true })
       const note = panel.getByLabel(l.approvalNote, { exact: true })
       await expect(note).toBeVisible()
+      const close = page
+        .locator('.ant-drawer-content')
+        .filter({ has: panel })
+        .locator('.ant-drawer-close')
+      await expect(close).toHaveCount(1)
+      await expect(panel.locator('.dialog-close')).toHaveCount(0)
       await shot(page, `${locale}-${width}-pending`)
       await note.fill('<script>window.__approvalXss=1</script>\nFixed revision accepted')
       await panel.getByRole('button', { name: l.approvalAction_approve, exact: true }).click()
-      await page
+      const cancel = page
         .locator('.ant-modal-confirm')
         .getByRole('button', { name: locale === 'zh' ? '取消' : 'Cancel', exact: true })
-        .click()
+      await expect(cancel).toBeFocused()
+      await page.keyboard.press('Enter')
       await expect(page.locator('.ant-modal-confirm')).toHaveCount(0)
       await expect(note).toHaveValue(
         '<script>window.__approvalXss=1</script>\nFixed revision accepted',
@@ -101,7 +107,7 @@ for (const locale of ['zh', 'en'] as const)
       ).toBeFocused()
       await expect(
         panel.getByRole('link', { name: l.approvalOpenExact, exact: false }),
-      ).toHaveAttribute('href', '/preview/p1/v1?revisionId=r-v1')
+      ).toHaveAttribute('href', `${new URL(page.url()).pathname}?revisionId=r-v1`)
       await panel.getByRole('button', { name: l.approvalBack, exact: true }).click()
       await expect(panel.locator('.approval-history summary')).toBeFocused()
       await act(page, panel, locale, 'withdraw')
@@ -112,7 +118,7 @@ for (const locale of ['zh', 'en'] as const)
       await expect(
         panel.getByRole('heading', { name: l.approvalPending, exact: true }),
       ).toBeVisible()
-      await panel.getByRole('button', { name: close, exact: true }).click()
+      await close.click()
       await expect(trigger).toBeFocused()
       await page.goto('prototype-hub/projects')
       await page
@@ -134,7 +140,13 @@ for (const locale of ['zh', 'en'] as const)
         false,
       )
       expect((await historyPanel.boundingBox())!.width).toBeLessThanOrEqual(width)
-      await historyPanel.getByRole('button', { name: close, exact: true }).click()
+      const historyClose = page
+        .locator('.ant-drawer-content')
+        .filter({ has: historyPanel })
+        .locator('.ant-drawer-close')
+      await expect(historyClose).toHaveCount(1)
+      await expect(historyPanel.locator('.dialog-close')).toHaveCount(0)
+      await historyClose.click()
       await expect(historyTrigger).toBeFocused()
       expect(errors).toEqual([])
     })
@@ -231,6 +243,9 @@ test('F06 guest sees only redacted status even with feedback disabled', async ({
   await page.goto('share/open')
   await page.getByRole('button', { name: l.approvalTitle, exact: true }).click()
   const drawer = page.getByRole('dialog', { name: l.approvalTitle, exact: true })
+  await expect(
+    page.locator('.ant-drawer-content').filter({ has: drawer }).locator('.ant-drawer-close'),
+  ).toHaveCount(1)
   await expect(drawer.getByText(l.approvalApproved, { exact: true })).toBeVisible()
   expect(Object.keys(context!).sort()).toEqual([
     'approved',

@@ -1,4 +1,5 @@
 import ProQuery from '@/shared/components/ProQuery.vue'
+import { Select } from 'ant-design-vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ref, shallowRef } from 'vue'
@@ -492,6 +493,32 @@ it('rejects a response for a different fixed revision and ignores unsupported fi
   state.page(1.5)
   state.changeFilter('bad' as 'open')
   expect(publicReviewThreadsApi.overview).toHaveBeenCalledTimes(calls)
+})
+
+it('uses a compact public state filter without invoking the member overview', async () => {
+  const { state } = setup()
+  await flushPromises()
+  const wrapper = mount(ReviewThreadsOverviewDrawer, {
+    props: { open: true, state },
+    global: { plugins: [i18n], stubs: { ADrawer: { template: '<div><slot /></div>' } } },
+  })
+  wrappers.push(wrapper)
+  expect(wrapper.findComponent(ProQuery).exists()).toBe(false)
+  const input = wrapper
+    .findComponent(Select)
+    .get<HTMLInputElement>('input[role="combobox"]').element
+  expect([...input.labels!].map((label) => label.textContent)).toContain(
+    protoLocales.zh.feedbackState,
+  )
+  wrapper.findComponent(Select).vm.$emit('change', 'resolved')
+  await flushPromises()
+  expect(publicReviewThreadsApi.overview).toHaveBeenLastCalledWith(
+    expect.anything(),
+    { revisionId: 'r1', pageIndex: 0, pageSize: 20, state: 'resolved' },
+    'csrf',
+    expect.anything(),
+  )
+  expect(reviewThreadsApi.overview).not.toHaveBeenCalled()
 })
 
 it.each(['zh', 'en'] as const)(

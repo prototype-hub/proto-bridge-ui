@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, type PropType } from 'vue'
 import {
   Tree as ATree,
   Space as ASpace,
   Button as AButton,
   Popconfirm as APopconfirm,
+  InputSearch as AInputSearch,
 } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import type { SystemRecord } from '@/modules/authentication-manager-ui/types/common'
@@ -38,13 +38,10 @@ const tree = computed(() => [
 </script>
 <template>
   <div class="stack">
-    <pro-query
-      fixed
-      :fields="[{ key: 'keyword', label: 'common.name', termType: 'like', operators: ['like'] }]"
-      :values="{ keyword: search }"
-      :loading="false"
-      :disabled="false"
-      @update:values="search = String($event.keyword ?? '')"
+    <a-input-search
+      v-model:value="search"
+      :aria-label="t('common.name')"
+      :placeholder="t('common.name')"
       @search="emit('search')"
     />
     <a-button v-if="admin" type="primary" block @click="emit('edit')">{{

@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { login } from './system-helpers'
 
-test.beforeEach(async ({ request }) => {
+test.beforeEach(async ({ request, page }) => {
+  const now = Date.UTC(2026, 9, 31, 4)
+  await page.clock.install({ time: new Date(now) })
   await request.post('http://127.0.0.1:5187/__test/reset')
   await request.post('http://127.0.0.1:5187/__test/clock', {
-    data: { now: Date.UTC(2026, 9, 31, 4) },
+    data: { now },
   })
 })
 for (const language of ['zh', 'en'] as const) {

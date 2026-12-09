@@ -403,7 +403,6 @@ watch(
       <prototype-workspace
         v-else-if="invitation.ready.value && resource.data.value.context"
         ref="workspace"
-        :member-query-history="false"
         class="share-workspace"
         :context="resource.data.value.context"
         :anchor-epoch="feedback.anchorEpoch.value"

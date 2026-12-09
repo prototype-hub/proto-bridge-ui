@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import ProQuery from '@/shared/components/ProQuery.vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 defineOptions({ name: 'PrototypeStatisticsView' })
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { Button as AButton, Skeleton as ASkeleton, Result as AResult } from 'ant-design-vue'
+import {
+  Button as AButton,
+  Skeleton as ASkeleton,
+  Result as AResult,
+  RadioGroup as ARadioGroup,
+  RadioButton as ARadioButton,
+} from 'ant-design-vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '@/app/stores/session'
@@ -116,26 +121,14 @@ watch(
         </p>
       </div>
       <div class="statistics-actions">
-        <pro-query
-          fixed
-          :fields="[
-            {
-              key: 'days',
-              label: 'proto.statisticsPeriod',
-              type: 'select',
-              termType: 'eq',
-              operators: ['eq'],
-              options: [
-                { value: 7, label: t('proto.statisticsSevenDays') },
-                { value: 30, label: t('proto.statisticsThirtyDays') },
-              ],
-            },
-          ]"
-          :values="{ days }"
-          :loading="resource.loading.value"
-          @update:values="changeDays($event.days === 30 ? 30 : 7)"
-          @search="resource.load"
-        />
+        <a-radio-group
+          :value="days"
+          :aria-label="t('proto.statisticsPeriod')"
+          @change="changeDays($event.target.value)"
+        >
+          <a-radio-button :value="7">{{ t('proto.statisticsSevenDays') }}</a-radio-button>
+          <a-radio-button :value="30">{{ t('proto.statisticsThirtyDays') }}</a-radio-button>
+        </a-radio-group>
         <a-button :loading="resource.loading.value" @click="resource.load"
           ><reload-outlined aria-hidden="true" />{{ t('common.refresh') }}</a-button
         >

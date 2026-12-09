@@ -22,8 +22,6 @@ import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/perm
 import { permissionKey } from '@/shared/auth/provider'
 import { protoLocales } from '@/modules/protohub-manager-ui/locales'
 import { ApiError } from '@/shared/api/errors'
-import ProQuery from '@/shared/components/ProQuery.vue'
-import QueryValue from '@/shared/components/QueryValue.vue'
 import { Select } from 'ant-design-vue'
 import { i18n } from '@/shared/i18n'
 import { hookHarness } from '../fixtures/hook-harness'
@@ -552,10 +550,15 @@ it('explains a disabled policy without sending the visitor into an unnecessary i
 })
 
 async function filterResolved(wrapper: VueWrapper) {
-  const query = wrapper.findComponent(ProQuery)
-  query.findComponent(QueryValue).findComponent(Select).vm.$emit('update:value', 'resolved')
+  const filter = wrapper
+    .findAllComponents(Select)
+    .find((select) => select.classes().includes('feedback-state-filter'))!
+  const input = filter.get<HTMLInputElement>('input[role="combobox"]').element
+  expect([...input.labels!].map((label) => label.textContent)).toContain(
+    protoLocales.zh.feedbackState,
+  )
+  filter.vm.$emit('change', 'resolved')
   await flushPromises()
-  await query.get('button.ant-btn-primary').trigger('click')
 }
 function feedbackDrawer(state: ReturnType<typeof useReviewThreads>, realDrawer = false) {
   const wrapper = mount(ReviewThreadsDrawer, {
@@ -706,10 +709,10 @@ it.each(['filter', 'page'] as const)(
     expect(state.imageFile.value).toBeUndefined()
     expect(state.anchor.value).toBeUndefined()
     expect(state.hasPendingRequest.value).toBe(false)
-    expect(state.filter.value).toBe('')
+    expect(state.filter.value).toBe(change === 'filter' ? 'resolved' : '')
     if (change === 'filter')
       expect(vi.mocked(publicReviewThreadsApi.query).mock.calls.at(-1)?.[1]).toMatchObject({
-        terms: [{ column: 'state', termType: 'eq', value: 'resolved' }],
+        state: 'resolved',
       })
     expect(state.pageIndex.value).toBe(change === 'page' ? 1 : 0)
     expect(publicReviewThreadsApi.createImage).toHaveBeenCalledTimes(2)
@@ -732,9 +735,9 @@ it('keeps located-thread drafts and receipt keys through safe list filtering and
   await wrapper.get('.ant-pagination-next button').trigger('click')
   await flushPromises()
   expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false)
-  expect(state.filter.value).toBe('')
+  expect(state.filter.value).toBe('resolved')
   expect(vi.mocked(publicReviewThreadsApi.query).mock.calls.at(-1)?.[1]).toMatchObject({
-    terms: [{ column: 'state', termType: 'eq', value: 'resolved' }],
+    state: 'resolved',
   })
   expect(state.pageIndex.value).toBe(1)
   expect(threadId.value).toBe('t1')
@@ -761,7 +764,7 @@ it('cancels a new-draft filter confirmation on immediate Escape without closing 
     await button!.trigger('click')
   }
   await click(protoLocales.zh.feedbackBackToList)
-  const filter = area.get('.pro-query button.ant-btn-primary')
+  const filter = area.get('.feedback-state-filter input')
   ;(filter.element as HTMLElement).focus()
   await filterResolved(wrapper)
   expect(document.querySelector('[role="alertdialog"]')).not.toBeNull()

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ProQuery from '@/shared/components/ProQuery.vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef, useId, watch } from 'vue'
 import {
   Drawer as ADrawer,
   Button as AButton,
@@ -10,10 +10,11 @@ import {
   Pagination as APagination,
   Modal as AModal,
   Empty as AEmpty,
+  Select as ASelect,
 } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import LoadState from '@/shared/components/LoadState.vue'
-import type { ReviewThread } from '../types'
+import type { ReviewThread, ReviewThreadState } from '../types'
 import type { ReviewThreadsOverviewController } from '../hooks/useReviewThreadsOverview'
 
 const props = defineProps<{
@@ -27,6 +28,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; authenticate: []; view: [thread: ReviewThread] }>()
 const { t } = useI18n()
+const filterId = useId()
 const state = props.state
 const hasFilters = computed(
   () => !!state.submittedTerms.value?.length || !!state.filter.value || !!state.assignment.value,
@@ -105,8 +107,25 @@ watch([() => props.open, state.rows], () => {
             }}</a-button>
           </div>
         </div>
+        <label v-if="state.readable.value && state.isPublic.value" :for="filterId" hidden>{{
+          t('proto.feedbackState')
+        }}</label>
+        <a-select
+          v-if="state.readable.value && state.isPublic.value"
+          :id="filterId"
+          class="overview-state-filter"
+          :value="state.filter.value"
+          :options="[
+            { value: '', label: t('common.all') },
+            { value: 'open', label: t('proto.feedbackOpen') },
+            { value: 'resolved', label: t('proto.feedbackResolved') },
+          ]"
+          :loading="state.loading.value"
+          :disabled="state.loading.value"
+          @change="state.changeFilter($event as ReviewThreadState | '')"
+        />
         <pro-query
-          v-if="state.readable.value"
+          v-else-if="state.readable.value"
           target="prototype-thread-overview"
           :history="!state.isPublic.value"
           :fields="[
@@ -294,6 +313,10 @@ watch([() => props.open, state.rows], () => {
   max-height: 50%;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+.overview-state-filter {
+  width: min(180px, 100%);
+  margin-top: var(--space-3);
 }
 .overview-context {
   display: flex;

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ProQuery from '@/shared/components/ProQuery.vue'
 defineOptions({ name: 'DepartmentsView' })
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -11,6 +10,7 @@ import {
   Popconfirm as APopconfirm,
   Empty as AEmpty,
   Alert as AAlert,
+  InputSearch as AInputSearch,
 } from 'ant-design-vue'
 import { EditOutlined, PlusCircleOutlined, DeleteOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
@@ -110,15 +110,12 @@ onMounted(async () => {
   <page-container :title="t('system.departments')"
     ><div class="department-workspace panel">
       <aside class="department-tree">
-        <pro-query
-          fixed
-          :fields="[
-            { key: 'keyword', label: 'common.name', termType: 'like', operators: ['like'] },
-          ]"
-          :values="{ keyword: search }"
+        <a-input-search
+          v-model:value="search"
+          :aria-label="t('common.name')"
+          :placeholder="t('common.name')"
+          allow-clear
           :loading="tree.loading.value"
-          :disabled="false"
-          @update:values="search = String($event.keyword ?? '')"
           @search="load"
         /><permission-button
           permission="system/Department:add"

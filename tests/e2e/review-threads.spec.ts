@@ -281,13 +281,12 @@ for (const [locale, width] of [
     await authenticate(page, drawer, locale)
     await submit(page, drawer, 'A long page feedback line '.repeat(8), locale)
     const text = protoLocales[locale]
-    const help = drawer.locator('.feedback-help')
-    const instructions = drawer.getByText(text.feedbackPageHint, { exact: true })
+    const help = drawer.getByRole('button', { name: text.feedbackHelp, exact: true })
+    const instructions = page.getByRole('tooltip').getByText(text.feedbackPageHint, { exact: true })
     await expect(instructions).toBeHidden()
-    await help.locator('summary').focus()
-    await page.keyboard.press('Enter')
+    await help.focus()
     await expect(instructions).toBeVisible()
-    await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
     await expect(instructions).toBeHidden()
     const input = drawer.locator('textarea#review-feedback-text')
     await input.fill('Keyboard reply')
@@ -315,8 +314,8 @@ for (const [locale, width] of [
       })
       .toBe(true)
     for (const pagination of await drawer.locator('.feedback-pagination').all())
-      expect(await pagination.evaluate((element) => getComputedStyle(element).justifyContent)).toBe(
-        'flex-end',
+      expect(['flex-end', 'end', 'flow-end']).toContain(
+        await pagination.evaluate((element) => getComputedStyle(element).justifyContent),
       )
     await page.screenshot({
       path: testInfo.outputPath(`feedback-${locale}-${width}.png`),

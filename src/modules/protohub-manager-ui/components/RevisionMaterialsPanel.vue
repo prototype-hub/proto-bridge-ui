@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import ProQuery from '@/shared/components/ProQuery.vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import ActionButton from '@/shared/components/ActionButton.vue'
-import { computed, nextTick, onMounted, onScopeDispose, ref, toRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onScopeDispose, ref, toRef, useId, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useSession } from '@/app/stores/session'
 import {
@@ -11,6 +10,7 @@ import {
   Empty as AEmpty,
   Pagination as APagination,
   Tag as ATag,
+  Select as ASelect,
 } from 'ant-design-vue'
 import {
   DownloadOutlined,
@@ -38,6 +38,7 @@ const props = defineProps<{
   materialId?: string
 }>()
 const emit = defineEmits<{ close: [] }>()
+const filterId = useId()
 const { t, locale } = useI18n(),
   permissions = usePermissions()
 const readable = computed(
@@ -238,26 +239,21 @@ defineExpose({ canLeave: state.canLeave })
           >
         </div>
         <div class="materials-toolbar">
-          <pro-query
-            target="prototype-revision-materials"
-            :fields="[
-              {
-                key: 'materialType',
-                label: 'proto.materialFilter',
-                type: 'select',
-                termType: 'eq',
-                operators: ['eq', 'not', 'in', 'nin'],
-                options: [
-                  { value: 'prototype', label: t('proto.materialPrototype') },
-                  { value: 'image', label: t('proto.materialImage') },
-                  { value: 'document', label: t('proto.materialDocument') },
-                  { value: 'link', label: t('proto.materialLink') },
-                ],
-              },
+          <label :for="filterId" hidden>{{ t('proto.materialFilter') }}</label>
+          <a-select
+            :id="filterId"
+            class="materials-filter"
+            :value="state.filter.value"
+            :options="[
+              { value: '', label: t('proto.materialAll') },
+              { value: 'prototype', label: t('proto.materialPrototype') },
+              { value: 'image', label: t('proto.materialImage') },
+              { value: 'document', label: t('proto.materialDocument') },
+              { value: 'link', label: t('proto.materialLink') },
             ]"
             :disabled="state.blocked.value"
             :loading="state.loading.value"
-            @search="state.changeFilter($event)"
+            @change="state.changeFilter($event as MaterialType | '')"
           />
 
           <div v-if="editable" class="materials-add-actions">
@@ -717,6 +713,9 @@ defineExpose({ canLeave: state.canLeave })
   justify-content: space-between;
   gap: var(--space-3);
   margin-top: var(--space-4);
+}
+.materials-filter {
+  width: min(180px, 100%);
 }
 .materials-add-actions,
 .material-read-actions {

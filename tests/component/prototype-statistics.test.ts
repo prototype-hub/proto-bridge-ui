@@ -1,5 +1,4 @@
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
-import { Select } from 'ant-design-vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { h, ref } from 'vue'
@@ -94,9 +93,11 @@ it('uses server totals, collected history and real project drill-downs', async (
 })
 it('switches the reporting period through the existing route and requests that window', async () => {
   const { wrapper, router } = await view()
-  wrapper.findComponent(Select).vm.$emit('update:value', 30)
+  expect(wrapper.find('.pro-query').exists()).toBe(false)
+  await wrapper.get('input[type="radio"][value="30"]').setValue()
   await flushPromises()
   expect(router.currentRoute.value.query.days).toBe('30')
+  expect(request.get).toHaveBeenCalledTimes(2)
   expect(request.get).toHaveBeenLastCalledWith(
     '/prototype-hub/statistics',
     { days: 30 },

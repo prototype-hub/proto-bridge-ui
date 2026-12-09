@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ProQuery from '@/shared/components/ProQuery.vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue'
 import {
@@ -8,6 +7,7 @@ import {
   Checkbox as ACheckbox,
   Empty as AEmpty,
   Pagination as APagination,
+  InputSearch as AInputSearch,
 } from 'ant-design-vue'
 import { DownloadOutlined, FileImageOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
@@ -70,12 +70,17 @@ onMounted(async () => {
         {{ t('proto.assetsTotal', { count: report.assetCount, size: size(report.assetBytes) }) }}
       </p>
     </header>
-    <pro-query
-      target="prototype-revision-assets"
-      :fields="[{ key: 'search', label: 'proto.assetsSearch' }]"
+    <a-input-search
+      v-model:value="state.search.value"
+      type="search"
+      name="assetSearch"
+      autocomplete="off"
+      :aria-label="t('proto.assetsSearch')"
+      :placeholder="t('proto.assetsSearch')"
+      allow-clear
       :loading="state.loading.value"
       :disabled="state.downloading.value"
-      @search="state.query"
+      @search="state.query()"
     />
 
     <load-state :loading="state.loading.value" :error="state.error.value" @retry="state.load">
