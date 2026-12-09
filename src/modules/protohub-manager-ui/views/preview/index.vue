@@ -730,7 +730,6 @@ function locateAnchor(anchor: ReviewAnchor) {
         <prototype-workspace
           v-if="data"
           ref="workspace"
-          :member-query-history="true"
           :context="data"
           :anchor-epoch="feedback.anchorEpoch.value"
           @page-change="selectedPage = $event"
@@ -935,7 +934,6 @@ function locateAnchor(anchor: ReviewAnchor) {
       ref="approvalPanel"
       :project="project"
       :revision="revision"
-      @close="finishApproval"
     />
   </a-drawer>
   <component

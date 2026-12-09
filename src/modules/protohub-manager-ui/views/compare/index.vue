@@ -255,7 +255,6 @@ const pagination = (kind: 'pages' | 'files') => ({
                   <load-state v-else :loading="state.panes[side].loading">
                     <div v-if="state.contexts.value[side]" class="comparison-workspace">
                       <prototype-workspace
-                        :member-query-history="true"
                         :context="state.contexts.value[side]!"
                         :pane="side"
                         compact

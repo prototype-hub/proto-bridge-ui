@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { CloseOutlined } from '@ant-design/icons-vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
@@ -18,7 +17,6 @@ import type { Project, Revision } from '../types'
 import type { ApprovalAction, ApprovalEvent } from '../types/revision-approval'
 import { useRevisionApproval } from '../hooks/useRevisionApproval'
 const props = defineProps<{ project?: Project; revision?: Revision }>()
-const emit = defineEmits<{ close: [] }>()
 const { t, locale } = useI18n(),
   session = useSession()
 const scope = computed(() =>
@@ -80,9 +78,6 @@ function canLeave(): Promise<boolean> {
     }),
   )
 }
-async function close() {
-  if (await canLeave()) emit('close')
-}
 function showSnapshot(row: ApprovalEvent) {
   snapshot.value = row
   void nextTick(() => snapshotHeading.value?.focus())
@@ -137,13 +132,6 @@ defineExpose({ canLeave, blocked })
           {{ t('proto.approvalFixed') }} · <span translate="no">{{ revision?.id }}</span>
         </p>
       </div>
-      <a-button
-        class="dialog-close"
-        :aria-label="t('common.close')"
-        :disabled="blocked"
-        @click="close"
-        ><close-outlined aria-hidden="true"
-      /></a-button>
     </header>
     <a-alert
       v-if="state.notice.value"

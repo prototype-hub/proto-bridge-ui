@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import ProQuery from '@/shared/components/ProQuery.vue'
-import type { Query } from '@/shared/api/types'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useId, watch } from 'vue'
 import {
   Drawer as ADrawer,
   Button as AButton,
@@ -12,6 +10,8 @@ import {
   Pagination as APagination,
   Input as AInput,
   Select as ASelect,
+  RadioGroup as ARadioGroup,
+  RadioButton as ARadioButton,
   Modal as AModal,
 } from 'ant-design-vue'
 import { ArrowLeftOutlined, PaperClipOutlined, ReloadOutlined } from '@ant-design/icons-vue'
@@ -49,6 +49,7 @@ const emit = defineEmits<{
   associationFocusRestored: []
 }>()
 const { t } = useI18n()
+const filterId = useId()
 const state = props.state
 const assignment = state.assignment
 const mode = ref<'list' | 'detail'>(
@@ -57,7 +58,7 @@ const mode = ref<'list' | 'detail'>(
 const content = ref<HTMLElement>(),
   taskHeading = ref<HTMLElement>(),
   listHeading = ref<HTMLElement>()
-type ListChange = { filter: ReviewThreadState | '' } | { page: number } | { query: Query }
+type ListChange = { filter: ReviewThreadState | '' } | { page: number }
 const pendingSelection = shallowRef<{ thread?: ReviewThread } | ListChange>()
 const blocked = computed(() => state.busy.value || assignment.busy.value || props.externalBlocked)
 const guarded = computed(
@@ -112,7 +113,7 @@ function select(thread?: ReviewThread) {
 function confirmSelection() {
   const pending = pendingSelection.value
   if (!pending) return
-  if ('filter' in pending || 'page' in pending || 'query' in pending) changeList(pending, true)
+  if ('filter' in pending || 'page' in pending) changeList(pending, true)
   else select(pending.thread)
 }
 function cancelPending(event: KeyboardEvent) {
@@ -129,8 +130,7 @@ function changeList(change: ListChange, confirmed = false) {
   if (!confirmed && !state.targeted.value && guarded.value) pendingSelection.value = change
   else {
     pendingSelection.value = undefined
-    if ('query' in change) state.query(change.query)
-    else if ('filter' in change) state.changeFilter(change.filter)
+    if ('filter' in change) state.changeFilter(change.filter)
     else state.page(change.page)
   }
 }
@@ -363,24 +363,19 @@ function selectImage(event: Event) {
           >
         </template>
         <div v-if="state.readable.value && mode === 'list'" class="feedback-list-toolbar">
-          <pro-query
-            target="prototype-page-threads"
-            :history="!state.isPublic.value"
-            :fields="[
-              {
-                key: 'state',
-                label: 'proto.feedbackState',
-                type: 'select',
-                operators: ['eq', 'not', 'in', 'nin'],
-                options: [
-                  { value: 'open', label: t('proto.feedbackOpen') },
-                  { value: 'resolved', label: t('proto.feedbackResolved') },
-                ],
-              },
+          <label :for="filterId" hidden>{{ t('proto.feedbackState') }}</label>
+          <a-select
+            :id="filterId"
+            class="feedback-state-filter"
+            :value="state.filter.value"
+            :options="[
+              { value: '', label: t('common.all') },
+              { value: 'open', label: t('proto.feedbackOpen') },
+              { value: 'resolved', label: t('proto.feedbackResolved') },
             ]"
             :disabled="blocked"
             :loading="state.loading.value"
-            @search="changeList({ query: $event })"
+            @change="changeList({ filter: $event as ReviewThreadState | '' })"
           />
           <a-button
             type="text"
@@ -981,6 +976,9 @@ function selectImage(event: Event) {
 }
 .feedback-navigation {
   margin-inline: calc(-1 * var(--space-3));
+}
+.feedback-state-filter {
+  width: min(180px, 100%);
 }
 .feedback-task-summary {
   display: flex;

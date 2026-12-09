@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import ProQuery from '@/shared/components/ProQuery.vue'
-import type { Query, QueryTerm } from '@/shared/api/types'
+import type { QueryTerm } from '@/shared/api/types'
 import { compileQueryPredicate } from '@/shared/utils/query-evaluator'
-import { cloneQueryTerms } from '@/shared/utils/query-model'
 import { computed, ref, watch, nextTick, type PropType } from 'vue'
-import { Tree as ATree, Empty as AEmpty, Alert as AAlert } from 'ant-design-vue'
+import {
+  Tree as ATree,
+  Empty as AEmpty,
+  Alert as AAlert,
+  InputSearch as AInputSearch,
+} from 'ant-design-vue'
 import { FolderOutlined, FileOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import TextEllipsis from '@/shared/components/TextEllipsis.vue'
@@ -20,19 +23,21 @@ const props = defineProps({
   pages: { type: Array as PropType<PrototypePage[]>, required: true },
   selected: { type: String, default: '' },
   selectedId: { type: String, default: '' },
-  history: { type: Boolean, default: false },
 })
 const emit = defineEmits<{ select: [path: string, pageId?: string, page?: PrototypePage] }>()
 const { t } = useI18n()
 const nodes = computed(() => pageNodes(props.pages))
 const expanded = ref<string[]>([])
 const selectedKey = ref('')
+const keyword = ref('')
 const terms = ref<QueryTerm[]>([])
 const queryError = ref('')
 const matches = ref<ReturnType<typeof compileQueryPredicate>>(() => true)
 const hasQuery = computed(() => !!terms.value.length)
-function search(query: Query) {
-  terms.value = cloneQueryTerms(query.terms || [])
+function search(value: string) {
+  terms.value = value
+    ? [{ column: 'keyword', termType: 'like', value: `%${value.replace(/^%|%$/g, '')}%` }]
+    : []
   queryError.value = ''
   try {
     matches.value = compileQueryPredicate(terms.value, {
@@ -111,10 +116,16 @@ function toggleFolder(key: string) {
 }
 </script>
 <template>
-  <pro-query
-    target="prototype-page-tree"
-    :history="history"
-    :fields="[{ key: 'keyword', label: 'proto.searchPages', operators: ['like'] }]"
+  <a-input-search
+    v-if="nodes.length"
+    v-model:value="keyword"
+    class="page-search"
+    type="search"
+    name="pageSearch"
+    autocomplete="off"
+    :aria-label="t('proto.searchPages')"
+    :placeholder="t('proto.searchPages')"
+    allow-clear
     @search="search"
   />
   <a-alert v-if="queryError" type="error" :message="queryError" show-icon />

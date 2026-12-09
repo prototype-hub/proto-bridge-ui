@@ -41,12 +41,27 @@ for (const locale of ['zh', 'en'] as const)
   for (const width of [1440, 390]) {
     test(`F28 fixed page delivery ${locale} ${width}`, async ({ page, request }, testInfo) => {
       const l = protoLocales[locale],
-        save = locale === 'zh' ? '保存' : 'Save',
-        close = locale === 'zh' ? '关闭' : 'Close'
+        save = locale === 'zh' ? '保存' : 'Save'
       await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
       const pageId = await homeId(request)
       await login(page, locale)
+      let releaseCandidates = () => {}
+      const candidatesReady = new Promise<void>((resolve) => {
+        releaseCandidates = resolve
+      })
+      await page.route(
+        '**/page-deliveries/_candidates',
+        async (route) => {
+          await candidatesReady
+          await route.continue()
+        },
+        { times: 1 },
+      )
       const drawer = await openPreview(page, locale, pageId)
+      await expect(page.locator('.request-activity')).toBeVisible()
+      await expect(drawer.getByRole('heading', { name: 'Home', exact: true })).not.toBeFocused()
+      releaseCandidates()
+      await expect(page.locator('.request-activity')).toHaveCount(0)
       await expect(drawer.getByRole('heading', { name: 'Home', exact: true })).toBeFocused()
       await expect(
         drawer
@@ -76,10 +91,15 @@ for (const locale of ['zh', 'en'] as const)
       await memberSearch.fill('')
       await memberSearch.press('Enter')
       await expect(assignee.locator('option')).toHaveCount(3)
+      await expect(memberSearch).toBeFocused()
       expect(searchSaves).toBe(0)
       page.off('request', countSaves)
       await note.fill('<script>window.__deliveryXss=1</script>\nBuild this fixed page')
-      await drawer.getByRole('button', { name: close, exact: true }).click()
+      const close = page
+        .locator('.ant-drawer-content')
+        .filter({ has: drawer })
+        .locator('.ant-drawer-close')
+      await close.click()
       const confirmation = page.locator('.ant-modal-confirm')
       await expect(confirmation.getByText(l.deliveryLeaveTitle, { exact: true })).toBeVisible()
       await confirmation
@@ -101,9 +121,25 @@ for (const locale of ['zh', 'en'] as const)
       expect(await page.evaluate(() => Reflect.get(window, '__deliveryXss'))).toBeUndefined()
       await drawer.getByRole('button', { name: l.deliveryBack, exact: true }).click()
       await expect(drawer.locator('.delivery-row')).toHaveCount(1)
-      await drawer.getByLabel(l.deliveryFilter, { exact: true }).selectOption('DONE')
+      const filter = drawer.getByRole('combobox', { name: l.deliveryFilter, exact: true })
+      await expect(drawer.locator('.pro-query')).toHaveCount(0)
+      await filter.focus()
+      await expect(filter).toBeFocused()
+      await filter.press('ArrowDown')
+      await expect(filter).toHaveAttribute('aria-expanded', 'true')
+      await page
+        .locator('.ant-select-dropdown:visible')
+        .getByText(l.deliveryState_DONE, { exact: true })
+        .click()
       await expect(drawer.getByText(l.deliveryEmpty, { exact: true })).toBeVisible()
-      await drawer.getByLabel(l.deliveryFilter, { exact: true }).selectOption('')
+      await filter.focus()
+      await expect(filter).toBeFocused()
+      await filter.press('ArrowDown')
+      await expect(filter).toHaveAttribute('aria-expanded', 'true')
+      await page
+        .locator('.ant-select-dropdown:visible')
+        .getByText(l.deliveryAll, { exact: true })
+        .click()
       await expect(drawer.locator('.delivery-row')).toHaveCount(1)
       await drawer.locator('.delivery-page-button').focus()
       await page.keyboard.press('Enter')
@@ -111,7 +147,7 @@ for (const locale of ['zh', 'en'] as const)
       await status.selectOption('DONE')
       await drawer.getByRole('button', { name: save, exact: true }).click()
       await expect(drawer.getByText(l.deliverySaved, { exact: true })).toBeVisible()
-      await drawer.getByRole('button', { name: close, exact: true }).click()
+      await close.click()
       await expect(page.getByRole('button', { name: l.pageResources, exact: true })).toBeFocused()
       await page.goto('prototype-hub/projects')
       await page
@@ -143,7 +179,11 @@ for (const locale of ['zh', 'en'] as const)
       await expect(list.getByLabel(l.deliveryReason, { exact: true })).toHaveValue(
         'Unsaved route draft',
       )
-      await list.getByRole('button', { name: close, exact: true }).click()
+      await page
+        .locator('.ant-drawer-content')
+        .filter({ has: list })
+        .locator('.ant-drawer-close')
+        .click()
       await confirmation.getByRole('button', { name: l.deliveryLeave, exact: true }).click()
       await expect(
         page.getByRole('button', { name: l.revisionHistory, exact: true }).first(),

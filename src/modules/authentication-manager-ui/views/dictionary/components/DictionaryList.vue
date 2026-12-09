@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ProQuery from '@/shared/components/ProQuery.vue'
 import { computed, ref, onMounted } from 'vue'
 import {
   Switch as ASwitch,
@@ -7,6 +6,7 @@ import {
   Popconfirm as APopconfirm,
   Space as ASpace,
   Alert as AAlert,
+  InputSearch as AInputSearch,
 } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import type { Model, SystemRecord } from '@/modules/authentication-manager-ui/types/common'
@@ -99,20 +99,12 @@ onMounted(() => reload(true))
 </script>
 <template>
   <div class="dictionary-left">
-    <pro-query
-      fixed
-      :fields="[
-        {
-          key: 'keyword',
-          label: 'organization.dictionaryName',
-          termType: 'like',
-          operators: ['like'],
-        },
-      ]"
-      :values="{ keyword: search }"
+    <a-input-search
+      v-model:value="search"
+      :aria-label="t('organization.dictionaryName')"
+      :placeholder="t('organization.dictionaryName')"
+      allow-clear
       :loading="list.loading.value"
-      :disabled="false"
-      @update:values="search = String($event.keyword ?? '')"
       @search="reload(true)"
     />
     <a-space wrap class="dictionary-toolbar"

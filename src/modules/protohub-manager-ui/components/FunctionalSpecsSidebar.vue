@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ProQuery from '@/shared/components/ProQuery.vue'
 import HelpTooltip from '@/shared/components/HelpTooltip.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
@@ -7,6 +6,7 @@ import {
   Alert as AAlert,
   Button as AButton,
   Pagination as APagination,
+  InputSearch as AInputSearch,
   Modal,
 } from 'ant-design-vue'
 import { ArrowLeftOutlined, CloseOutlined, PlusOutlined, AimOutlined } from '@ant-design/icons-vue'
@@ -369,19 +369,18 @@ defineExpose({ receiveAnchor, runtimeReady, confirmLeave })
             @click="mobileEditor = true"
             >{{ t('proto.specShowDraft') }}</a-button
           >
-          <pro-query
-            target="prototype-functional-specs"
-            :fields="[
-              {
-                key: 'keyword',
-                label: 'proto.specSearch',
-                type: 'text',
-                termType: 'like',
-              },
-            ]"
+          <a-input-search
+            id="spec-search"
+            v-model:value="state.search.value"
+            type="search"
+            name="titleSearch"
+            autocomplete="off"
+            :aria-label="t('proto.specSearch')"
+            :placeholder="t('proto.specSearch')"
+            allow-clear
             :disabled="state.locked.value"
             :loading="state.loading.value"
-            @search="state.query(0, $event)"
+            @search="state.query(0)"
           />
           <p class="spec-count" aria-live="polite">
             {{
