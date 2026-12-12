@@ -649,6 +649,14 @@ export const protoLocales = {
     memberRole: '项目角色',
     memberSearch: '搜索姓名或用户名（最多显示 20 人）',
     selectMember: '请选择一个用户',
+    selectMembers: '请选择至少一个用户',
+    saveMembers: '绑定所选成员',
+    membersBatchHint:
+      '所选成员将使用同一角色，逐个保存。中途失败会停止，已完成的成员保留，剩余选项留待处理。',
+    membersSaving: '正在保存成员，请勿重复提交…',
+    membersSaved: '已保存 {count} 位成员。',
+    membersSaveStopped:
+      '已确认保存 {completed} 位，剩余 {remaining} 位尚未确认完成。已停止后续操作，请核对成员列表后再处理剩余选项。',
     saveMember: '添加或更新成员',
     removeMember: '移除成员',
     removeMemberConfirm: '确认移除此成员？已有内部预览授权将失效，公开分享需单独撤销。',
@@ -1578,6 +1586,14 @@ export const protoLocales = {
     memberRole: 'Project role',
     memberSearch: 'Search name or username (up to 20 users)',
     selectMember: 'Select a user',
+    selectMembers: 'Select at least one user',
+    saveMembers: 'Bind selected members',
+    membersBatchHint:
+      'Selected members use the same role and are saved one at a time. Saving stops on failure, keeps completed changes, and leaves the remaining choices for you to review.',
+    membersSaving: 'Saving members. Do not submit again…',
+    membersSaved: '{count} members saved.',
+    membersSaveStopped:
+      '{completed} members confirmed saved; {remaining} are not yet confirmed. Saving has stopped. Check the member list before handling the remaining choices.',
     saveMember: 'Add or update member',
     removeMember: 'Remove member',
     removeMemberConfirm:

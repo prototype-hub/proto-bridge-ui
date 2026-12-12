@@ -322,11 +322,12 @@ liveTest(
         .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
         .locator('.ant-select-item-option')
       await options.filter({ hasText: `${memberName} (${username})` }).click()
+      await dialog.locator('.ant-modal-title').click()
       const adding = page.waitForResponse(
         (response) =>
           response.request().method() === 'PUT' && new URL(response.url()).pathname === memberPath,
       )
-      await dialog.getByRole('button', { name: '添加或更新成员', exact: true }).click()
+      await dialog.getByRole('button', { name: '绑定所选成员', exact: true }).click()
       const added = await adding
       expect(added.status()).toBe(200)
       expect(added.request().postDataJSON()).toEqual({ role: 'viewer' })

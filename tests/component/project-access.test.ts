@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { h, ref } from 'vue'
-import { Modal, Form, Select } from 'ant-design-vue'
+import { Modal } from 'ant-design-vue'
 import { projectTestPinia } from '../fixtures/project-session'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { request } from '@/shared/api/client'
@@ -158,6 +158,12 @@ function membersDialog(initial: Project = project) {
       hookHarness(() => {
         state = useProjectMembers(selected, open, changed)
       }),
+      {
+        global: {
+          plugins: [projectTestPinia()],
+          provide: { [permissionKey]: { can: () => true } },
+        },
+      },
     ),
   )
   return { state, selected, open, changed }
@@ -323,8 +329,17 @@ it('keeps the actual member dialog open while its successful mutation revalidate
   vi.mocked(request.get).mockImplementation((path, ...args) =>
     path === '/prototype-hub/projects/p1' ? pending.promise : original(path, ...args),
   )
-  dialog.findAllComponents(Select)[0]!.vm.$emit('update:value', 'u2')
-  dialog.getComponent(Form).vm.$emit('finish')
+  document
+    .querySelector('.member-form .ant-select-selector')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+  await flushPromises()
+  Array.from(document.querySelectorAll<HTMLElement>('.ant-select-item-option'))
+    .find((option) => option.title === 'Viewer (viewer)')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  await flushPromises()
+  document
+    .querySelector('.member-form')!
+    .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   await flushPromises()
   expect(request.put).toHaveBeenCalledWith(
     '/prototype-hub/projects/p1/members/u2',
@@ -448,9 +463,9 @@ it('preserves the owner row and sends only editor/viewer grants and the selected
   await state.remove(owner)
   expect(request.put).not.toHaveBeenCalled()
   expect(request.remove).not.toHaveBeenCalled()
-  state.userId.value = 'u2'
-  state.role.value = 'editor'
-  await state.save()
+  state.form.userIds = ['u2']
+  state.form.role = 'editor'
+  await state.saveSelected()
   expect(request.put).toHaveBeenCalledWith(
     '/prototype-hub/projects/p1/members/u2',
     { role: 'editor' },
@@ -514,7 +529,7 @@ it('invalidates a late candidate response when the parallel member scope check i
 it('allows claiming only a pending project through the administrator capability', async () => {
   const { state } = membersDialog({ ...project, role: 'admin', ownerId: null, claimRequired: true })
   await flushPromises()
-  state.userId.value = 'u2'
+  state.form.ownerId = 'u2'
   await state.claim()
   expect(request.post).toHaveBeenCalledWith(
     '/prototype-hub/projects/p1/claim',

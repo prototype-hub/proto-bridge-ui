@@ -37,8 +37,21 @@ const options = computed(() =>
   state.candidates.value.map((user) => ({
     value: user.userId,
     label: `${user.name} (${user.username})`,
+    disabled:
+      !props.project?.claimRequired &&
+      state.members.value.some(
+        (member) => member.userId === user.userId && member.role === 'owner',
+      ),
   })),
 )
+const selectedUsers = computed<string | string[] | undefined>({
+  get: () => (props.project?.claimRequired ? state.form.ownerId : state.form.userIds),
+  set: (value) => {
+    if (props.project?.claimRequired)
+      state.form.ownerId = typeof value === 'string' ? value : undefined
+    else state.form.userIds = Array.isArray(value) ? value : []
+  },
+})
 const rows = computed(() => state.members.value.map((member) => ({ ...member, id: member.userId })))
 const roles = computed(() =>
   ['viewer', 'editor'].map((role) => ({ value: role, label: t(`proto.memberRoles.${role}`) })),
@@ -55,7 +68,7 @@ function roleChanged(member: ProjectMember, value: unknown) {
 function submit() {
   if (!editable.value) return
   if (props.project?.claimRequired) void state.claim()
-  else void state.save()
+  else void state.saveSelected()
 }
 </script>
 <template>
@@ -75,19 +88,19 @@ function submit() {
       show-icon
     />
     <a-alert v-if="state.error.value" :message="state.error.value" type="error" show-icon />
-    <a-form
-      class="member-form"
-      layout="vertical"
-      :model="{ userId: state.userId.value, role: state.role.value }"
-      @finish="submit"
-    >
+    <a-form class="member-form" layout="vertical" :model="state.form" @finish="submit">
       <a-form-item
-        name="userId"
+        :name="project?.claimRequired ? 'ownerId' : 'userIds'"
         :label="project?.claimRequired ? t('proto.claimOwner') : t('proto.memberUser')"
-        :rules="[{ required: true, message: t('proto.selectMember') }]"
+        :rules="
+          project?.claimRequired
+            ? [{ required: true, message: t('proto.selectMember') }]
+            : [{ type: 'array', required: true, min: 1, message: t('proto.selectMembers') }]
+        "
       >
         <a-select
-          v-model:value="state.userId.value"
+          v-model:value="selectedUsers"
+          :mode="project?.claimRequired ? undefined : 'multiple'"
           :options="options"
           :loading="state.searching.value"
           :filter-option="false"
@@ -97,20 +110,35 @@ function submit() {
           :placeholder="t('proto.memberSearch')"
           @search="state.search"
         />
-        <a-alert v-if="state.searchError.value" :message="state.searchError.value" type="error" />
       </a-form-item>
+      <a-alert
+        v-if="state.searchError.value"
+        role="alert"
+        :message="state.searchError.value"
+        type="error"
+      />
       <a-form-item v-if="!project?.claimRequired" name="role" :label="t('proto.memberRole')">
-        <a-select v-model:value="state.role.value" :options="roles" :disabled="state.busy.value" />
+        <a-select v-model:value="state.form.role" :options="roles" :disabled="state.busy.value" />
       </a-form-item>
+      <p v-if="!project?.claimRequired" class="member-batch-hint">
+        {{ t('proto.membersBatchHint') }}
+      </p>
+      <p v-if="state.busy.value" role="status" aria-live="polite">{{ t('proto.membersSaving') }}</p>
+      <p v-else-if="state.notice.value" role="status" aria-live="polite">
+        {{ state.notice.value }}
+      </p>
       <a-button
         type="primary"
         html-type="submit"
         :loading="state.busy.value"
-        :disabled="!state.userId.value || state.busy.value"
-        >{{ t(project?.claimRequired ? 'proto.assignOwner' : 'proto.saveMember') }}</a-button
+        :disabled="
+          (project?.claimRequired ? !state.form.ownerId : !state.form.userIds.length) ||
+          state.busy.value
+        "
+        >{{ t(project?.claimRequired ? 'proto.assignOwner' : 'proto.saveMembers') }}</a-button
       >
     </a-form>
-    <load-state :loading="state.loading.value" :error="state.error.value" @retry="state.load">
+    <load-state :loading="state.loading.value" :error="state.loadError.value" @retry="state.load">
       <data-table :rows="rows" :columns="columns">
         <template #cell="{ column, record }">
           <template v-if="column.key === 'role'">
@@ -149,5 +177,8 @@ function submit() {
 }
 .member-form :deep(.ant-select) {
   width: 100%;
+}
+.member-batch-hint {
+  color: var(--color-muted);
 }
 </style>
