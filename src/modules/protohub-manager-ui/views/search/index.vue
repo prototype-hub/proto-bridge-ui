@@ -117,16 +117,19 @@ const fields = computed<QueryField[]>(() => {
         </dl>
       </details>
       <div class="search-types">
-        <label for="prototype-search-source">{{ t('proto.searchType') }}</label>
+        <div class="search-type-label">
+          <label for="prototype-search-source">{{ t('proto.searchType') }}</label>
+          <help-tooltip :label="t('proto.searchAbout')" :text="t(`proto.searchHint${type}`)" />
+        </div>
         <a-select
           id="prototype-search-source"
+          class="search-type-select"
           :value="type"
           :aria-label="t('proto.searchType')"
           :options="types.map((value) => ({ value, label: t(`proto.search${value}`) }))"
           :disabled="!canQuery || scope === null || loading"
           @update:value="type = $event as SearchType"
         />
-        <help-tooltip :label="t('proto.searchAbout')" :text="t(`proto.searchHint${type}`)" />
       </div>
       <pro-query
         :key="type"
@@ -350,15 +353,20 @@ const fields = computed<QueryField[]>(() => {
 }
 .search-types {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  margin-top: var(--space-4);
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
-.search-types :deep(.ant-radio-button-wrapper) {
-  height: auto;
-  min-height: 40px;
+.search-type-label {
   display: inline-flex;
   align-items: center;
-  white-space: normal;
+  gap: var(--space-1);
+  flex: none;
+}
+.search-type-select {
+  width: 216px;
+  max-width: 100%;
 }
 .search-coverage,
 .search-submitted,
@@ -508,15 +516,12 @@ mark {
     padding: var(--space-4);
   }
   .search-types {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--space-2);
   }
-  .search-types :deep(.ant-radio-button-wrapper) {
-    justify-content: center;
-    text-align: center;
-    padding: var(--space-2);
-    line-height: 1.4;
-    min-height: 48px;
+  .search-type-select {
+    width: 100%;
   }
   .search-input-row {
     gap: var(--space-2);

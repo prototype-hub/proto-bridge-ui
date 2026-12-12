@@ -1,8 +1,20 @@
 import { request } from '@/shared/api/client'
 import type { RequestOptions } from '@/shared/api/types'
-import type { PrototypeLicenseImport, PrototypeLicenseStatus } from '../types/license'
+import type {
+  PrototypeLicenseFeatureCatalog,
+  PrototypeLicenseImport,
+  PrototypeLicenseStatus,
+} from '../types/license'
 
 export const licenseApi = {
+  features: async (options?: RequestOptions) =>
+    (
+      await request.get<PrototypeLicenseFeatureCatalog>(
+        '/prototype-hub/license/features',
+        undefined,
+        options,
+      )
+    ).result,
   get: async (options?: RequestOptions) =>
     (await request.get<PrototypeLicenseStatus>('/prototype-hub/license', undefined, options))
       .result,

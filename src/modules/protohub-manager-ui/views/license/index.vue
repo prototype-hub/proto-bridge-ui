@@ -19,6 +19,7 @@ import { DownloadOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/ic
 import { download } from '@/shared/api/client'
 import PageContainer from '@/shared/components/PageContainer.vue'
 import { useLicense } from './hooks/useLicense'
+import { displayLicenseFeatures } from '../../utils/licenseFeatures'
 import type { PrototypeLicenseStatus } from '../../types/license'
 
 defineSlots<{
@@ -37,6 +38,7 @@ const [modal, ModalContextHolder] = Modal.useModal()
 const state = useLicense()
 const {
   data,
+  featureCatalog,
   document,
   filename,
   loading,
@@ -68,6 +70,12 @@ const advanced = computed(
       status: 'unavailable',
       features: [],
     },
+)
+const advancedFeatures = computed(() =>
+  displayLicenseFeatures(advanced.value.features, featureCatalog.value, locale.value),
+)
+const claimedFeatures = computed(() =>
+  displayLicenseFeatures(claims.value?.features || [], featureCatalog.value, locale.value),
 )
 const trialActivation = computed(() => data.value?.trialActivation)
 const trialCandidate = computed(() => {
@@ -246,9 +254,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
               }}</strong>
             </div>
 
-            <ul v-if="advanced.features.length" class="license-feature-list">
-              <li v-for="feature in advanced.features" :key="feature" translate="no">
-                {{ feature }}
+            <ul v-if="advancedFeatures.length" class="license-feature-list">
+              <li v-for="feature in advancedFeatures" :key="feature.key" translate="no">
+                {{ feature.label }}
               </li>
             </ul>
             <dl v-if="trialActivation?.startedAt != null" class="license-trial-receipt">
@@ -460,7 +468,12 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
                   </div>
                   <div>
                     <dt>{{ t('proto.licenseFeatures') }}</dt>
-                    <dd>{{ claims.features.join(', ') || t('proto.licenseNone') }}</dd>
+                    <dd>
+                      {{
+                        claimedFeatures.map((feature) => feature.label).join(', ') ||
+                        t('proto.licenseNone')
+                      }}
+                    </dd>
                   </div>
                   <div>
                     <dt>{{ t('proto.licenseIssuedAt') }}</dt>
