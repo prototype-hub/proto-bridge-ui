@@ -50,3 +50,17 @@ export interface PrototypeLicenseImport {
   result: 'imported' | 'unchanged'
   status: PrototypeLicenseStatus
 }
+
+/** Display metadata supplied by installed modules, independent from signed or enforced rights. */
+export interface PrototypeLicenseFeature {
+  id: string
+  name: string
+  nameEn: string
+  legacyIds: string[]
+}
+
+export interface PrototypeLicenseFeatureCatalog {
+  schemaVersion: 1
+  moduleAvailable: boolean
+  features: PrototypeLicenseFeature[]
+}

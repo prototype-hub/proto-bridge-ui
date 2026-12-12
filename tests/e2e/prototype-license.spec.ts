@@ -314,3 +314,81 @@ test('a backend without the additive advanced fields stays usable without claimi
   await expect(page.locator('.license-feature-list')).toHaveCount(0)
   await expect(page.getByRole('button', { name: '验证并导入', exact: true })).toBeEnabled()
 })
+
+for (const language of ['zh', 'en'] as const)
+  for (const width of [1440, 390]) {
+    test(`licensed feature names and aliases ${language} ${width}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      await login(page)
+      await page.evaluate(
+        (value) => localStorage.setItem('proto-bridge-ui:language', value),
+        language,
+      )
+      const ids = ['visual-comparison', 'F10', 'F36', 'batch-acceptance', 'customer-extension']
+      const status = fixtureAcceptedLicense('feature-name-fixture')
+      status.verifiedEntitlements = { ...fixtureLicenseDocument.payload, features: ids }
+      status.advancedEntitlements = { moduleAvailable: true, status: 'permanent', features: ids }
+      await page.route('**/api/prototype-hub/license', (route) =>
+        route.fulfill({ json: { success: true, result: status } }),
+      )
+      await page.route('**/api/prototype-hub/license/features', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            result: {
+              schemaVersion: 1,
+              moduleAvailable: true,
+              features: [
+                {
+                  id: 'visual-comparison',
+                  name: '视觉对比',
+                  nameEn: 'Visual comparison',
+                  legacyIds: ['F10'],
+                },
+                {
+                  id: 'batch-acceptance',
+                  name: '批量验收',
+                  nameEn: 'Batch acceptance',
+                  legacyIds: ['F36'],
+                },
+                {
+                  id: 'not-granted',
+                  name: '未授权目录项',
+                  nameEn: 'Ungranted catalog entry',
+                  legacyIds: [],
+                },
+              ],
+            },
+          },
+        }),
+      )
+      await page.goto('prototype-hub/license')
+      const labels =
+        language === 'zh'
+          ? ['视觉对比', '批量验收', 'customer-extension']
+          : ['Visual comparison', 'Batch acceptance', 'customer-extension']
+      await expect(page.locator('.license-feature-list > li')).toHaveText(labels)
+      const claims = page.locator('.license-record .help-tooltip')
+      await claims.focus()
+      await expect(page.getByRole('tooltip')).toBeVisible()
+      const row = page.locator('.license-claims > div').filter({
+        has: page.getByText(language === 'zh' ? '功能声明' : 'Declared features', { exact: true }),
+      })
+      await expect(row.locator('dd')).toHaveText(labels.join(', '))
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('tooltip')).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      )
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      await page.screenshot({
+        path: info.outputPath('license-feature-names.png'),
+        fullPage: true,
+        animations: 'disabled',
+      })
+      expect(errors).toEqual([])
+    })
+  }

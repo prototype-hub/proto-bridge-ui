@@ -166,3 +166,27 @@ it('ordinary empty Search still validates and does not become Reset', async () =
   expect(wrapper.findComponent(Select).props('value')).toBe('MATERIAL')
   expect(prototypeSearchApi.query).toHaveBeenCalledTimes(calls)
 })
+
+it('keeps grouped source conditions intact when the page submits the shared query editor', async () => {
+  const wrapper = await setup()
+  const terms = [
+    {
+      terms: [
+        { column: 'text', termType: 'like', value: '%Privacy%' },
+        { type: 'or', column: 'businessTerm', termType: 'eq', value: 'Privacy' },
+      ],
+    },
+    { type: 'and', terms: [{ column: 'pagePath', termType: 'like', value: '%Home%' }] },
+  ]
+  wrapper.findComponent(ProQuery).vm.$emit('search', { terms })
+  await flushPromises()
+  expect(prototypeSearchApi.query).toHaveBeenLastCalledWith(
+    expect.objectContaining({ type: 'COPY', terms, pageIndex: 0 }),
+    expect.anything(),
+  )
+  expect(wrapper.findComponent(Select).props('options')).toEqual([
+    { value: 'COPY', label: protoLocales.zh.searchCOPY },
+    { value: 'MATERIAL', label: protoLocales.zh.searchMATERIAL },
+    { value: 'FEEDBACK', label: protoLocales.zh.searchFEEDBACK },
+  ])
+})

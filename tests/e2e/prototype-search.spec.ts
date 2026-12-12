@@ -253,3 +253,111 @@ test('F20 visible server recovery, invalid scopes and controlled source markers'
   await expect(page.getByText(searchLocales.zh.searchInvalidTarget, { exact: true })).toBeVisible()
   await expect(page.locator('.copy-inventory-drawer')).toHaveCount(0)
 })
+
+for (const language of ['zh', 'en'] as const)
+  for (const width of [1440, 390]) {
+    test(`search layout and grouped conditions ${language} ${width}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+      await login(page)
+      await page.evaluate(
+        (value) => localStorage.setItem('proto-bridge-ui:language', value),
+        language,
+      )
+      const requests: Record<string, unknown>[] = []
+      await page.route('**/api/prototype-hub/search/_query', (route) => {
+        requests.push(route.request().postDataJSON())
+        return route.fulfill({
+          json: { success: true, result: { total: 0, pageIndex: 0, pageSize: 20, data: [] } },
+        })
+      })
+      await page.goto('prototype-hub/search?projectId=p1')
+      const labels = searchLocales[language]
+      await expect(page.locator('.search-scope strong')).toHaveText(labels.searchProjectScope)
+      await expect(page.locator('.search-type-label label')).toHaveText(labels.searchType)
+      const geometry = await page.evaluate(() => {
+        const box = (selector: string) => {
+          const rect = document.querySelector(selector)!.getBoundingClientRect()
+          return {
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            width: rect.width,
+          }
+        }
+        return {
+          label: box('.search-type-label label'),
+          help: box('.search-type-label .help-tooltip'),
+          group: box('.search-type-label'),
+          select: box('.search-type-select'),
+          source: box('.search-types'),
+          query: box('.pro-query'),
+        }
+      })
+      expect(geometry.help.left - geometry.label.right).toBeGreaterThanOrEqual(3)
+      expect(geometry.help.left - geometry.label.right).toBeLessThanOrEqual(8)
+      expect(geometry.query.top - geometry.source.bottom).toBeGreaterThanOrEqual(15)
+      if (width === 1440) {
+        expect(geometry.select.width).toBe(216)
+        expect(geometry.select.left).toBeGreaterThan(geometry.group.right)
+      } else {
+        expect(geometry.select.top).toBeGreaterThan(geometry.group.bottom)
+        expect(geometry.select.width).toBeGreaterThan(260)
+      }
+      const help = page.locator('.search-type-label .help-tooltip')
+      await help.focus()
+      await expect(page.getByRole('tooltip')).toContainText(labels.searchHintCOPY)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('tooltip')).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      )
+      await page.screenshot({
+        path: info.outputPath('search-layout.png'),
+        fullPage: true,
+        animations: 'disabled',
+      })
+      const choose = async (selector: string, label: string) => {
+        await page.locator(selector).locator('.ant-select-selector').click()
+        await page
+          .locator('.ant-select-dropdown:visible .ant-select-item-option')
+          .getByText(label, { exact: true })
+          .click()
+        await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0)
+      }
+      await choose('.search-type-select', labels.searchMATERIAL)
+      await page.locator('input.query-value').first().fill('Privacy')
+      await page.locator('.query-toggle').click()
+      await choose('[data-query-row="1.0"] .query-field', labels.searchField_sourceName)
+      await page.locator('[data-query-row="1.0"] input.query-value').fill('Portal')
+      await choose('.query-group-relation', language === 'zh' ? '或者' : 'OR')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      )
+      await page.screenshot({
+        path: info.outputPath('search-grouped-layout.png'),
+        fullPage: true,
+        animations: 'disabled',
+      })
+      await page
+        .locator('.pro-query')
+        .getByRole('button', { name: language === 'zh' ? '搜索' : 'Search', exact: true })
+        .click()
+      await expect(page.getByText(labels.searchNoMatches, { exact: true })).toBeVisible()
+      expect(requests).toEqual([
+        {
+          type: 'MATERIAL',
+          projectId: 'p1',
+          pageIndex: 0,
+          pageSize: 20,
+          terms: [
+            { terms: [{ column: 'fileName', termType: 'like', value: '%Privacy%' }] },
+            {
+              type: 'or',
+              terms: [{ type: 'or', column: 'sourceName', termType: 'like', value: '%Portal%' }],
+            },
+          ],
+        },
+      ])
+    })
+  }

@@ -921,6 +921,15 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
     )
     return true
   }
+  if (path === '/prototype-hub/license/features' && method === 'GET') {
+    send(
+      res,
+      member ? 403 : 200,
+      member ? null : { schemaVersion: 1, moduleAvailable: false, features: [] },
+      member ? 'Access denied' : undefined,
+    )
+    return true
+  }
   if (path === '/prototype-hub/license' && method === 'GET') {
     send(
       res,

@@ -4,7 +4,7 @@ import { ApiError } from '@/shared/api/errors'
 import { t } from '@/shared/i18n'
 import { licenseApi } from '../../../api/license'
 import { protoPermissions as p } from '../../../routes/permissions'
-import type { PrototypeLicenseStatus } from '../../../types/license'
+import type { PrototypeLicenseFeature, PrototypeLicenseStatus } from '../../../types/license'
 import { licenseFingerprint } from '../../../utils/license'
 
 const maxBytes = 65536
@@ -13,6 +13,7 @@ const maxBytes = 65536
 export function useLicense() {
   const session = useSession()
   const data = shallowRef<PrototypeLicenseStatus>()
+  const featureCatalog = shallowRef<PrototypeLicenseFeature[]>([])
   const document = ref(''),
     filename = ref('')
   const loading = ref(false),
@@ -32,11 +33,39 @@ export function useLicense() {
 
   function clearSensitive() {
     data.value = undefined
+    featureCatalog.value = []
     document.value = ''
     filename.value = ''
     candidateFingerprint = ''
     unknown.value = checked.value = false
     inputError.value = success.value = ''
+  }
+  /** Metadata is optional; a missing module or older server must not block license reads or imports. */
+  async function loadCatalog(current: AbortController, epoch: number) {
+    try {
+      const result = await licenseApi.features({ signal: current.signal, silent: true })
+      if (current.signal.aborted || epoch !== generation || !canQuery.value || denied.value) return
+      featureCatalog.value =
+        result?.schemaVersion === 1 &&
+        result.moduleAvailable === true &&
+        Array.isArray(result.features) &&
+        result.features.every(
+          (feature) =>
+            feature &&
+            typeof feature.id === 'string' &&
+            !!feature.id.trim() &&
+            typeof feature.name === 'string' &&
+            !!feature.name.trim() &&
+            typeof feature.nameEn === 'string' &&
+            !!feature.nameEn.trim() &&
+            Array.isArray(feature.legacyIds) &&
+            feature.legacyIds.every((alias) => typeof alias === 'string' && !!alias.trim()),
+        )
+          ? result.features
+          : []
+    } catch {
+      if (!current.signal.aborted && epoch === generation) featureCatalog.value = []
+    }
   }
   async function load() {
     if (!canQuery.value || busy.value) return
@@ -46,6 +75,8 @@ export function useLicense() {
     controller = current
     loading.value = true
     loadError.value = ''
+    featureCatalog.value = []
+    void loadCatalog(current, epoch)
     try {
       const result = await licenseApi.get({ signal: current.signal, silent: true })
       if (current.signal.aborted || epoch !== generation) return
@@ -65,6 +96,7 @@ export function useLicense() {
     } catch (cause) {
       if (current.signal.aborted || epoch !== generation) return
       if (cause instanceof ApiError && [401, 403].includes(cause.status)) {
+        current.abort()
         clearSensitive()
         denied.value = true
       } else loadError.value = cause instanceof Error ? cause.message : t('common.unknown')
@@ -109,7 +141,10 @@ export function useLicense() {
       return false
     }
     controller?.abort()
-    const epoch = ++generation
+    const epoch = ++generation,
+      current = new AbortController()
+    controller = current
+    featureCatalog.value = []
     loading.value = false
     busy.value = true
     try {
@@ -120,6 +155,7 @@ export function useLicense() {
         return false
       }
       if (epoch !== generation) return false
+      void loadCatalog(current, epoch)
       const result = await licenseApi.import(value, { silent: true })
       if (epoch !== generation) return false
       data.value = result.status
@@ -130,6 +166,7 @@ export function useLicense() {
     } catch (cause) {
       if (epoch !== generation) return false
       if (cause instanceof ApiError && [401, 403].includes(cause.status)) {
+        current.abort()
         clearSensitive()
         denied.value = true
       } else if (!(cause instanceof ApiError) || cause.status === 0 || cause.status >= 500) {
@@ -163,7 +200,7 @@ export function useLicense() {
       loadError.value = ''
       if (canQuery.value) void load()
     },
-    { immediate: true },
+    { immediate: true, flush: 'sync' },
   )
   onScopeDispose(() => {
     ++generation
@@ -172,6 +209,7 @@ export function useLicense() {
   })
   return {
     data,
+    featureCatalog,
     document,
     filename,
     loading,
