@@ -681,6 +681,14 @@ watch(
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+@media (pointer: coarse) {
+  .version-actions :deep(.ant-btn),
+  .version-management summary {
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+}
 @media (width <= 767px) {
   .version-table :deep(.ant-table-content) {
     overflow: visible !important;
