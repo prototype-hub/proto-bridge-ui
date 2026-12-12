@@ -3,21 +3,17 @@ import { useRoute, useRouter } from 'vue-router'
 import { t } from '@/shared/i18n'
 import type { WorkspaceContext } from '@/modules/protohub-manager-ui/types'
 import {
-  flattenPages,
-  stablePageId,
-  selectablePage,
+  navigablePages,
   resolvePreviewPage,
 } from '@/modules/protohub-manager-ui/utils/preview-location'
 import type { WorkspaceToolNavigate, WorkspaceToolPage } from './extensions'
 
 /** Offer only genuine, unambiguous navigable manifest identities to optional tools. */
 export function workspaceToolPages(context: WorkspaceContext): WorkspaceToolPage[] {
-  return flattenPages(context.pages).flatMap((page) => {
-    const pageId = stablePageId(page, context.pages)
-    return pageId && selectablePage(page, context.runtimeBaseUrl)
-      ? [{ pageId, name: page.name }]
-      : []
-  })
+  return navigablePages(context.pages, context.runtimeBaseUrl).map((page) => ({
+    pageId: page.pageId,
+    name: page.name,
+  }))
 }
 export interface WorkspaceNavigationScope {
   key: string

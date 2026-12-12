@@ -6,12 +6,7 @@ import { secureId } from '@/shared/utils/secure-id'
 import { t } from '@/shared/i18n'
 import { protoPermissions as p } from '../routes/permissions'
 import { projectAllows } from '../utils/project-access'
-import {
-  flattenPages,
-  previewIdentity,
-  selectablePage,
-  stablePageId,
-} from '../utils/preview-location'
+import { navigablePages, previewIdentity } from '../utils/preview-location'
 import { blankDemoScript, demoText, validDemoScript } from '../utils/demo-script'
 import { demoScriptApi as api } from '../api/demo-script'
 import type {
@@ -93,14 +88,9 @@ export function useDemoScripts(scope: Ref<DemoScriptScope | undefined>) {
   const pages = computed(() => {
     const value = authorized.value
     return value
-      ? flattenPages(value.context.pages).flatMap((page) => {
-          const pageId = stablePageId(page, value.context.pages)
-          return pageId &&
-            pageId.length <= 128 &&
-            selectablePage(page, value.context.runtimeBaseUrl)
-            ? [{ pageId, name: page.name, path: page.path! }]
-            : []
-        })
+      ? navigablePages(value.context.pages, value.context.runtimeBaseUrl)
+          .filter((page) => page.pageId.length <= 128)
+          .map((page) => ({ pageId: page.pageId, name: page.name, path: page.path }))
       : []
   })
   const pageIds = computed(() => new Set(pages.value.map((page) => page.pageId)))

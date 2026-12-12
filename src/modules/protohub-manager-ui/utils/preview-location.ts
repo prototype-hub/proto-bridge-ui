@@ -56,6 +56,18 @@ export function stablePageId(page: PrototypePage, pages: PrototypePage[]): strin
     ? id
     : undefined
 }
+/** Count manifest identities once when building a complete page picker. */
+export function navigablePages(pages: PrototypePage[], runtimeBaseUrl: string) {
+  const all = flattenPages(pages)
+  const counts = new Map<string | null | undefined, number>()
+  for (const page of all) counts.set(page.pageId, (counts.get(page.pageId) || 0) + 1)
+  return all.filter(
+    (page): page is PrototypePage & { pageId: string; path: string } =>
+      !!previewIdentity(page.pageId) &&
+      counts.get(page.pageId) === 1 &&
+      selectablePage(page, runtimeBaseUrl),
+  )
+}
 export function resolvePreviewPage(
   pages: PrototypePage[],
   runtimeBaseUrl: string,

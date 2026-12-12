@@ -698,6 +698,22 @@ export const protoLocales = {
     revisionSize: '文件大小',
     loadMoreRevisions: '加载更多修订',
     revisionMigration: '待迁移',
+    revisionMigrationAction: '迁移',
+    revisionMigrationAdminHint:
+      '部分早期版本尚未迁移。点击对应版本的“迁移”检查内容，确认备份并暂停写入后再开始。',
+    revisionMigrationTitle: '迁移早期版本',
+    revisionMigrationChecking: '正在检查版本内容与旧关联…',
+    revisionMigrationApplying:
+      '正在迁移，请勿重复提交。关闭窗口不会取消已提交的迁移；再次操作前请重新检查。',
+    revisionMigrationShares: '旧分享数量',
+    revisionMigrationReceipts: '历史创建记录',
+    revisionMigrationPreparation:
+      '请先备份数据库和原型文件，并暂停本项目的上传和其他写入。确认备份可恢复后再开始；预检不会修改数据。',
+    revisionMigrationConfirm: '我已备份数据库和原型文件，并已暂停写入。',
+    revisionMigrationStart: '开始迁移',
+    revisionMigrationRecheck: '重新检查',
+    revisionMigrationUncertain: '尚未确认迁移结果，请先重新检查。检查完成前请勿再次提交迁移。',
+    revisionMigrationSuccess: '迁移已完成。',
     revisionMigrationRequired:
       '旧版本尚未完成修订迁移，请联系管理员迁移后再预览、上传新修订或创建分享。',
     revisionConflict: '此版本已产生新的修订，请关闭窗口并刷新版本列表，确认内容后重新上传。',
@@ -1639,6 +1655,24 @@ export const protoLocales = {
     revisionSize: 'File size',
     loadMoreRevisions: 'Load more revisions',
     revisionMigration: 'Migration required',
+    revisionMigrationAction: 'Migrate',
+    revisionMigrationAdminHint:
+      'Some legacy versions need migration. Select Migrate on the version to check its contents, then back up data and pause writes before starting.',
+    revisionMigrationTitle: 'Migrate legacy version',
+    revisionMigrationChecking: 'Checking version contents and legacy links…',
+    revisionMigrationApplying:
+      'Migrating. Do not submit again. Closing this dialog will not cancel a submitted migration; check again before taking further action.',
+    revisionMigrationShares: 'Legacy shares',
+    revisionMigrationReceipts: 'Historical creation records',
+    revisionMigrationPreparation:
+      'Back up the database and prototype files, then pause uploads and other writes to this project. Check that the backup can be restored before starting. The initial check does not modify data.',
+    revisionMigrationConfirm:
+      'I have backed up the database and prototype files and paused writes.',
+    revisionMigrationStart: 'Start migration',
+    revisionMigrationRecheck: 'Check again',
+    revisionMigrationUncertain:
+      'The migration result is unconfirmed. Check again before submitting another migration.',
+    revisionMigrationSuccess: 'Migration complete.',
     revisionMigrationRequired:
       'This legacy version needs revision migration. Ask an administrator to migrate it before previewing, uploading or creating shares.',
     revisionConflict:

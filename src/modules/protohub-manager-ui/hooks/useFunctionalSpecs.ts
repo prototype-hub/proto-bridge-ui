@@ -80,8 +80,9 @@ export function useFunctionalSpecs(scope: Ref<FunctionalScope | undefined>) {
       return undefined
     const exact = flattenPages(value.context.pages).some(
       (page) =>
-        stablePageId(page, value.context.pages) === value.page.pageId &&
+        page.pageId === value.page.pageId &&
         page.path === value.page.path &&
+        stablePageId(page, value.context.pages) === value.page.pageId &&
         selectablePage(page, value.context.runtimeBaseUrl),
     )
     return exact ? value : undefined

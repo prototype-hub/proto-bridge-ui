@@ -75,7 +75,7 @@ function hasContent(name: 'toolbar' | 'filters') {
       </a-button>
     </div>
     <a-alert v-if="actionError" type="error" :message="actionError" show-icon />
-    <load-state :loading="loading" :error="error" @retry="emit('retry')">
+    <load-state :loading="loading" :retain="rows.length > 0" :error="error" @retry="emit('retry')">
       <data-table
         v-bind="tableProps"
         :rows="rows"

@@ -9,7 +9,7 @@ import { secureId } from '@/shared/utils/secure-id'
 import { t } from '@/shared/i18n'
 import { protoPermissions as p } from '../routes/permissions'
 import { projectAllows } from '../utils/project-access'
-import { flattenPages, stablePageId, selectablePage } from '../utils/preview-location'
+import { navigablePages } from '../utils/preview-location'
 import { demoText } from '../utils/demo-script'
 import { pageTraceApi as api } from '../api/page-trace'
 import { traceSourceKinds } from '../types/page-trace'
@@ -80,14 +80,9 @@ export function usePageTrace(scope: Ref<TraceScope | undefined>) {
   )
   const pages = computed(() =>
     authorized.value
-      ? flattenPages(authorized.value.context.pages).flatMap((page) => {
-          const id = stablePageId(page, authorized.value!.context.pages)
-          return id &&
-            id.length <= 128 &&
-            selectablePage(page, authorized.value!.context.runtimeBaseUrl)
-            ? [{ pageId: id, name: page.name, path: page.path! }]
-            : []
-        })
+      ? navigablePages(authorized.value.context.pages, authorized.value.context.runtimeBaseUrl)
+          .filter((page) => page.pageId.length <= 128)
+          .map((page) => ({ pageId: page.pageId, name: page.name, path: page.path }))
       : [],
   )
   const submittedTerms = shallowRef<QueryTerm[]>()

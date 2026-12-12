@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 function walk(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name],
-  )
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.name !== '.git')
+    .flatMap((e) => (e.isDirectory() ? walk(dir + '/' + e.name) : [dir + '/' + e.name]))
 }
 const files = [...walk('src'), 'package.json', 'vite.config.ts']
 const banned = /@jetlinks-web|<j-|https?:\/\/[^\s"']*(?:iconfont|alicdn)/

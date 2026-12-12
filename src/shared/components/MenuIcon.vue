@@ -8,7 +8,7 @@ const props = withDefaults(defineProps<{ name?: string; fallback?: string }>(), 
 const image = computed(() => menuIconImage(props.name))
 </script>
 <template>
-  <img v-if="image" :src="image" alt="" class="menu-icon-image" />
+  <img v-if="image" :src="image" alt="" width="14" height="14" class="menu-icon-image" />
   <component :is="menuIcon(name, fallback)" v-else aria-hidden="true" />
 </template>
 <style scoped>

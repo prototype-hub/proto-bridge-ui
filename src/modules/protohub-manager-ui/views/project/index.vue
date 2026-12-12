@@ -172,6 +172,7 @@ watch(
             type="primary"
             :disabled="
               usage.loading.value ||
+              resource.loading.value ||
               organizationProtected ||
               !!usage.error.value ||
               usage.data.value?.projects.canCreate !== true
@@ -182,7 +183,10 @@ watch(
         >
       </template>
     </capacity-notice>
-    <div v-if="!resource.loading.value && !resource.error.value" class="list-heading">
+    <div
+      v-if="!resource.error.value && (!resource.loading.value || resource.data.value.length)"
+      class="list-heading"
+    >
       <h2 ref="listHeading" tabindex="-1">
         {{ t(trash ? 'proto.projectRecycleBin' : 'proto.projectListTitle') }}
       </h2>
@@ -190,6 +194,7 @@ watch(
     </div>
     <a-alert v-if="task.error.value" type="error" :message="task.error.value" /><load-state
       :loading="resource.loading.value"
+      :retain="resource.data.value.length > 0"
       :error="resource.error.value"
       :empty="!resource.data.value.length"
       @retry="resource.load"

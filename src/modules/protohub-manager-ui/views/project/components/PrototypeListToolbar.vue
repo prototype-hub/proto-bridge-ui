@@ -44,8 +44,9 @@ const options = computed(() => [
         :options="options"
         @change="emit('sort', $event as PrototypeListSort)"
       />
-      <a-button :loading="loading" @click="emit('refresh')"
-        ><template #icon><reload-outlined /></template>{{ t('common.refresh') }}</a-button
+      <a-button :loading="loading" :aria-label="t('common.refresh')" @click="emit('refresh')"
+        ><template #icon><reload-outlined aria-hidden="true" /></template
+        >{{ t('common.refresh') }}</a-button
       >
     </div>
   </div>

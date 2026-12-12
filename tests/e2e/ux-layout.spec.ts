@@ -8,7 +8,7 @@ test.beforeEach(async ({ request }) => {
   await request.post(`${origin}/__test/reset`)
 })
 for (const surface of ['preview', 'share'] as const)
-  test(`${surface} header stays one desktop row and preserves all operations at 390px in both languages`, async ({
+  test(`${surface} header stays compact on desktop and preserves all operations at 390px in both languages`, async ({
     page,
     request,
   }, testInfo) => {
@@ -54,7 +54,10 @@ for (const surface of ['preview', 'share'] as const)
             }),
         }
       })
-      expect(desktop.height).toBeLessThanOrEqual(56)
+      // Optional public tools add two actions; allow one extra row without hiding their controls.
+      const extendedShare =
+        surface === 'share' && (await header.locator('.workspace-actions button').count()) > 6
+      expect(desktop.height).toBeLessThanOrEqual(extendedShare ? 96 : 56)
       expect(Math.max(...desktop.centers) - Math.min(...desktop.centers)).toBeLessThan(2)
       // Ant RadioButton's native input is intentionally zero-sized; its label is the visible control.
       const previewMode = header
@@ -83,7 +86,7 @@ for (const surface of ['preview', 'share'] as const)
       await expect(header.getByRole('radio', { name: text.inspect, exact: true })).toBeChecked()
       const operations = [
         text.showPages,
-        text.details,
+        text.inspectWorkspace,
         text.copyPageLink,
         ...(surface === 'share' ? [text.reviewIdentity] : []),
       ]
@@ -100,7 +103,7 @@ for (const surface of ['preview', 'share'] as const)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         390,
       )
-      await header.getByRole('button', { name: text.details, exact: true }).focus()
+      await header.getByRole('button', { name: text.inspectWorkspace, exact: true }).focus()
       await page.keyboard.press('Enter')
       await expect(page.locator('.ant-drawer-body .inspector-panel')).toBeVisible()
       await page.keyboard.press('Escape')

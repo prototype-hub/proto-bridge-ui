@@ -10,6 +10,24 @@ export interface MenuLink {
   icon?: string
   children?: MenuLink[]
 }
+const defaultIcons: Record<string, string> = {
+  'prototype-hub/Project': 'FolderOutlined',
+  'prototype-hub/Search': 'SearchOutlined',
+  'prototype-hub/Statistics': 'DashboardOutlined',
+  'prototype-hub/Diagnostics': 'ToolOutlined',
+  'prototype-hub/License': 'KeyOutlined',
+  'prototype-hub/Recycle': 'DeleteOutlined',
+  'system/User': 'UserOutlined',
+  'system/Role': 'TeamOutlined',
+  'system/Menu': 'MenuOutlined',
+  'system/Permission': 'SafetyOutlined',
+  'system/Department': 'ApartmentOutlined',
+  'system/Positions': 'SolutionOutlined',
+  'system/Basis': 'SettingOutlined',
+  'system/Dictionary': 'ReadOutlined',
+  'system/Log/System': 'FileTextOutlined',
+  'Log/Access': 'AuditOutlined',
+}
 export function adaptMenus(
   menus: ServerMenu[],
   language = 'zh',
@@ -19,7 +37,7 @@ export function adaptMenus(
   function walk(nodes: ServerMenu[], parentPath = ''): MenuLink[] {
     return [...nodes]
       .sort((a, b) => (a.sortIndex || 0) - (b.sortIndex || 0))
-      .flatMap((menu) => {
+      .flatMap<MenuLink>((menu) => {
         if (menu.granted === false || menu.options?.show === false) return []
         const segment = menu.url || ''
         const path = segment.startsWith('/')
@@ -54,7 +72,7 @@ export function adaptMenus(
               key: path,
               title,
               code: menu.code,
-              icon: menu.icon,
+              icon: menu.icon || defaultIcons[resolved.code],
               children: children.length ? children : undefined,
             },
           ]

@@ -116,6 +116,17 @@ export interface Version {
   revisionCount: number
   migrationRequired: boolean
 }
+export interface RevisionMigration {
+  versionId: string
+  migrationRequired: boolean
+  revisionId: string
+  manifestSha256: string
+  fileCount: number
+  totalBytes: number
+  sharesToBind: number
+  receiptsToBind: number
+  applied: boolean
+}
 export interface Revision {
   id: string
   projectId: string

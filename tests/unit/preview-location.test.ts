@@ -4,6 +4,7 @@ import {
   resolvePreviewPage,
   stablePageId,
   reviewThreadTarget,
+  navigablePages,
 } from '@/modules/protohub-manager-ui/utils/preview-location'
 import {
   filterPageNodes,
@@ -91,6 +92,24 @@ it('uses exact safe manifest page and never fabricates legacy or duplicate IDs',
     resolvePreviewPage([{ name: 'Folder', pageId: 'home', folder: true }, ...pages], base, 'home')
       .invalid,
   ).toBe(true)
+})
+it('builds page pickers without repeated tree traversal and keeps duplicate folders ambiguous', () => {
+  let visits = 0
+  const manifest: PrototypePage[] = Array.from({ length: 500 }, (_, index) => ({
+    name: `Page ${index}`,
+    pageId: `page-${index}`,
+    path: `${index}.html`,
+    get children() {
+      visits++
+      return []
+    },
+  }))
+  manifest.push({ name: 'Duplicate folder', pageId: 'page-0', folder: true })
+  expect(navigablePages(manifest, base).map((page) => page.pageId)).toEqual(
+    manifest.slice(1, -1).map((page) => page.pageId),
+  )
+  expect(visits).toBe(500)
+  expect(navigablePages(pages, base).map((page) => page.pageId)).toEqual(['home', 'detail'])
 })
 it('filters literal names/paths case-insensitively while retaining ancestors and the selected page', () => {
   const nodes = pageNodes(pages)

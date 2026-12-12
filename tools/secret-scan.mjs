@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 const dirs = ['src', 'public', 'tools', 'third-party']
 function walk(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? walk(dir + '/' + entry.name) : [dir + '/' + entry.name],
-  )
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.name !== '.git')
+    .flatMap((entry) =>
+      entry.isDirectory() ? walk(dir + '/' + entry.name) : [dir + '/' + entry.name],
+    )
 }
 const patterns = [
   /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,

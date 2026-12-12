@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button as AButton } from 'ant-design-vue'
+import { ArrowLeftOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 const props = defineProps({
   title: { type: String, required: true },
@@ -12,7 +13,10 @@ const { t } = useI18n()
   <section>
     <header class="toolbar pro-page-header">
       <div>
-        <a-button v-if="props.back" @click="emit('back')">{{ t('common.back') }}</a-button>
+        <a-button v-if="props.back" @click="emit('back')"
+          ><template #icon><arrow-left-outlined aria-hidden="true" /></template
+          >{{ t('common.back') }}</a-button
+        >
         <h1 class="page-title">{{ props.title }}</h1>
       </div>
       <slot name="actions" />

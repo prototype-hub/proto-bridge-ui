@@ -12,6 +12,7 @@ import type {
   RevisionComparison,
   ComparisonQuery,
   RevisionQuality,
+  RevisionMigration,
 } from '../types'
 const segment = encodeURIComponent
 function uploadData(
@@ -29,6 +30,14 @@ function uploadData(
   return appendSource(data, source)
 }
 export const versionsApi = {
+  revisionMigration: async (id: string, apply: boolean, options?: RequestOptions) =>
+    (
+      await request.post<RevisionMigration>(
+        `/prototype-hub/versions/${segment(id)}/revision-migration`,
+        { apply },
+        { ...options, timeout: 1800000 },
+      )
+    ).result,
   /** Check only the selected immutable revision; pagination and download reuse this report. */
   quality: async (id: string, revisionId: string, options?: RequestOptions) =>
     (

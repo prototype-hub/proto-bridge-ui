@@ -12,6 +12,18 @@ const menus = systemMenus([
   { id: 'log', code: 'Log/Access', name: '日志', url: '/logger/access' },
 ])
 describe('Pro mixed navigation', () => {
+  it('uses distinct registered menu icons and preserves configured icons', () => {
+    const { links } = adaptMenus([
+      { id: 'projects', code: 'protohub/Project', name: 'Projects', url: '/prototype-hub' },
+      { id: 'search', code: 'prototype-hub/Search', name: 'Search', url: '/prototype-hub/search' },
+      { id: 'user', code: 'system/User', name: 'User', url: '/system/user', icon: 'TeamOutlined' },
+    ])
+    expect(links.map((link) => link.icon)).toEqual([
+      'FolderOutlined',
+      'SearchOutlined',
+      'TeamOutlined',
+    ])
+  })
   it('places roots on top and keeps second and third levels in the sidebar', () => {
     const links = adaptMenus(menus).links
     const nav = splitNavigation(links, '/system/user')

@@ -8,7 +8,7 @@ import type { PageResult } from '@/shared/api/types'
 import { t } from '@/shared/i18n'
 import { protoPermissions as p } from '../routes/permissions'
 import { projectAllows } from '../utils/project-access'
-import { flattenPages, selectablePage, stablePageId } from '../utils/preview-location'
+import { navigablePages } from '../utils/preview-location'
 import {
   blankStudy,
   blankStudyAnswers,
@@ -120,12 +120,9 @@ export function useUsabilityStudies(
   })
   const pages = computed(() =>
     authorized.value
-      ? flattenPages(authorized.value.context.pages).flatMap((page) => {
-          const pageId = stablePageId(page, authorized.value!.context.pages)
-          return pageId && selectablePage(page, authorized.value!.context.runtimeBaseUrl)
-            ? [{ pageId, name: page.name, path: page.path! }]
-            : []
-        })
+      ? navigablePages(authorized.value.context.pages, authorized.value.context.runtimeBaseUrl).map(
+          (page) => ({ pageId: page.pageId, name: page.name, path: page.path }),
+        )
       : [],
   )
   const pageIds = computed(() => new Set(pages.value.map((page) => page.pageId)))

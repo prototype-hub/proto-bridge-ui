@@ -34,7 +34,12 @@ watch([allowed, blocked], ([permitted, disabled]) => {
 </script>
 
 <template>
-  <a-tooltip v-if="allowed" :title="tooltip || label" :open="open ? false : undefined">
+  <a-tooltip
+    v-if="allowed"
+    :title="tooltip || label"
+    :trigger="['hover', 'focus']"
+    :open="open ? false : undefined"
+  >
     <span class="action-button-trigger">
       <a-popconfirm
         v-model:open="open"
@@ -53,7 +58,7 @@ watch([allowed, blocked], ([permitted, disabled]) => {
           :loading="loading"
           @click="click"
         >
-          <template #icon><component :is="icon" /></template>
+          <template #icon><component :is="icon" aria-hidden="true" /></template>
         </a-button>
       </a-popconfirm>
     </span>
@@ -73,5 +78,13 @@ watch([allowed, blocked], ([permitted, disabled]) => {
   height: 32px;
   padding: 0;
   white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .action-button-trigger,
+  .action-button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+  }
 }
 </style>

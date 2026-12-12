@@ -308,6 +308,23 @@ it('preserves the exact selected tree label when several legacy aliases share a 
   expect(wrapper.get('iframe').attributes('src')).toMatch(/index.html$/)
 })
 
+it('retains the resized navigation width after collapsing and reopening the sidebar', async () => {
+  const { wrapper, router } = await setup('/preview/p1/v1?revisionId=r1&pageId=home', true)
+  const before = wrapper.get('iframe').element
+  const separator = wrapper.get('[role="separator"]')
+  expect(separator.attributes('aria-valuenow')).toBe('208')
+  await separator.trigger('keydown', { key: 'ArrowRight' })
+  expect(wrapper.get('.workspace-body').attributes('style')).toContain(
+    '--workspace-nav-width: 224px',
+  )
+  await wrapper.get('.workspace-name button').trigger('click')
+  expect(wrapper.find('[role="separator"]').exists()).toBe(false)
+  await wrapper.get('.workspace-name button').trigger('click')
+  expect(wrapper.get('[role="separator"]').attributes('aria-valuenow')).toBe('224')
+  expect(wrapper.get('iframe').element).toBe(before)
+  expect(router.currentRoute.value.query.pageId).toBe('home')
+})
+
 it('emits only stable shell page metadata and clears the feedback target for invalid/legacy pages', async () => {
   const { wrapper, router } = await setup('/preview/p1/v1?revisionId=r1&pageId=detail', true)
   const workspace = wrapper.findComponent(PrototypeWorkspace)

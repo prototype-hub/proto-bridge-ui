@@ -17,7 +17,6 @@ import {
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { useSession } from '@/app/stores/session'
-import { pendingRequests } from '@/shared/api/request-activity'
 import type {
   PageDeliveryCandidate,
   PageDeliveryState,
@@ -43,6 +42,7 @@ const scope = computed(() =>
 )
 const state = usePageDeliveries(scope, toRef(props, 'pageId'))
 const heading = ref<HTMLElement>()
+const drawerReady = ref(false)
 const selectedAssignee = ref<PageDeliveryCandidate>()
 watch(
   () => state.form.assigneeId,
@@ -104,15 +104,20 @@ function unload(event: BeforeUnloadEvent) {
 window.addEventListener('beforeunload', unload)
 onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
 let focusedPage = ''
-watch([state.current, state.detailLoading, pendingRequests], async ([value, loading, pending]) => {
+watch([state.current, state.detailLoading, drawerReady], async ([value, loading, ready]) => {
   if (!value) {
     focusedPage = ''
     return
   }
   const page = `${value.revisionId}:${value.pageId}`
-  if (!loading && !pending && page !== focusedPage) {
+  if (!loading && ready && page !== focusedPage) {
     await nextTick()
-    if (state.current.value !== value || state.detailLoading.value || pendingRequests.value) return
+    if (state.current.value !== value || state.detailLoading.value || !drawerReady.value) return
+    // The opening animation must not take focus back from a control the user already reached.
+    if (heading.value?.closest('.ant-drawer-content')?.contains(document.activeElement)) {
+      focusedPage = page
+      return
+    }
     heading.value?.focus()
     if (document.activeElement === heading.value) focusedPage = page
   }
@@ -133,6 +138,7 @@ watch(state.invalid, async (value) => {
     :closable="true"
     :keyboard="!state.busy.value && !state.unknown.value"
     :mask-closable="!state.busy.value && !state.unknown.value"
+    @after-open-change="drawerReady = $event"
     @close="leave(() => emit('close'))"
   >
     <section
