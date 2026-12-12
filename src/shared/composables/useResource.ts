@@ -22,6 +22,11 @@ export function useResource<T>(fetcher: (signal: AbortSignal) => Promise<T>, ini
       if (controller === current) loading.value = false
     }
   }
-  onScopeDispose(() => controller?.abort())
-  return { data, loading, error, load }
+  function cancel() {
+    controller?.abort()
+    controller = undefined
+    loading.value = false
+  }
+  onScopeDispose(cancel)
+  return { data, loading, error, load, cancel }
 }

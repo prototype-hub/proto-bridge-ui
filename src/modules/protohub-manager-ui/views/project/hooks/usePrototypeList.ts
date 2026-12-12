@@ -24,9 +24,6 @@ export function usePrototypeList<T>(
   let submittedTerms: QueryTerm[] | undefined
   const resource = useResource<T[]>(async (signal) => {
     beforeLoad()
-    // Queries and failed refreshes must not leave stale rows or counts usable as current scope.
-    resource.data.value = []
-    pagination.total = 0
     const [sortBy, sortOrder] = sort.value.split(':') as [
       NonNullable<PrototypeListQuery['sortBy']>,
       NonNullable<PrototypeListQuery['sortOrder']>,
@@ -40,18 +37,27 @@ export function usePrototypeList<T>(
       sortOrder,
     }
     const options = { signal, silent: true }
-    let result = await fetcher(query, options)
-    if (signal.aborted) return []
-    const lastPage = Math.max(1, Math.ceil(result.total / pagination.pageSize))
-    // A deletion or concurrent removal can empty the final page; requery its current last page once.
-    if (pagination.current > lastPage) {
-      pagination.current = lastPage
-      result = await fetcher({ ...query, pageIndex: lastPage - 1 }, options)
+    try {
+      let result = await fetcher(query, options)
       if (signal.aborted) return []
+      const lastPage = Math.max(1, Math.ceil(result.total / pagination.pageSize))
+      // A deletion or concurrent removal can empty the final page; requery its current last page once.
+      if (pagination.current > lastPage) {
+        pagination.current = lastPage
+        result = await fetcher({ ...query, pageIndex: lastPage - 1 }, options)
+        if (signal.aborted) return []
+      }
+      pagination.total = result.total
+      return result.data
+    } catch (cause) {
+      if (!signal.aborted) clearRows()
+      throw cause
     }
-    pagination.total = result.total
-    return result.data
   }, [])
+  function clearRows() {
+    resource.data.value = []
+    pagination.total = 0
+  }
   const load = resource.load
   resource.load = async () => {
     if (canLoad()) await load()
@@ -63,6 +69,7 @@ export function usePrototypeList<T>(
     submittedTerms = query ? cloneQueryTerms(query.terms || []) : undefined
     submittedKeyword = query ? '' : keyword.value.trim()
     pagination.current = 1
+    clearRows()
     await resource.load()
   }
   async function reset() {
@@ -74,23 +81,25 @@ export function usePrototypeList<T>(
     if (!canLoad()) return
     sort.value = value
     pagination.current = 1
+    clearRows()
     await resource.load()
   }
   async function page(current: number, size: number) {
     if (!canLoad()) return
     pagination.current = size === pagination.pageSize ? current : 1
     pagination.pageSize = size
+    clearRows()
     await resource.load()
   }
   /** A new parent scope starts with no inherited filter, sort, page or count. */
   function resetScope() {
+    resource.cancel()
     keyword.value = ''
     submittedKeyword = ''
     submittedTerms = undefined
     sort.value = 'createTime:desc'
     pagination.current = 1
-    pagination.total = 0
-    resource.data.value = []
+    clearRows()
   }
   return { resource, keyword, sort, pagination, search, reset, changeSort, page, resetScope }
 }

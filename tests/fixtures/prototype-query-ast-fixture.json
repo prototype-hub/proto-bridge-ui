@@ -5,59 +5,21 @@
   "fields": {
     "name": {
       "type": "text",
-      "operators": [
-        "like",
-        "nlike",
-        "eq",
-        "not",
-        "in",
-        "nin",
-        "isnull",
-        "notnull"
-      ]
+      "operators": ["like", "nlike", "eq", "not", "in", "nin", "isnull", "notnull"]
     },
     "kind": {
       "type": "select",
-      "values": [
-        "STATIC",
-        "MANUAL"
-      ],
-      "operators": [
-        "eq",
-        "not",
-        "in",
-        "nin",
-        "isnull",
-        "notnull"
-      ]
+      "values": ["STATIC", "MANUAL"],
+      "operators": ["eq", "not", "in", "nin", "isnull", "notnull"]
     },
     "state": {
       "type": "select",
-      "values": [
-        "open",
-        "resolved"
-      ],
-      "operators": [
-        "eq",
-        "not",
-        "in",
-        "nin",
-        "isnull",
-        "notnull"
-      ]
+      "values": ["open", "resolved"],
+      "operators": ["eq", "not", "in", "nin", "isnull", "notnull"]
     },
     "note": {
       "type": "text",
-      "operators": [
-        "like",
-        "nlike",
-        "eq",
-        "not",
-        "in",
-        "nin",
-        "isnull",
-        "notnull"
-      ]
+      "operators": ["like", "nlike", "eq", "not", "in", "nin", "isnull", "notnull"]
     }
   },
   "rows": [
@@ -108,10 +70,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a",
-        "c"
-      ]
+      "expectedIds": ["a", "c"]
     },
     {
       "id": "like-basic",
@@ -124,11 +83,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a",
-        "c",
-        "e"
-      ]
+      "expectedIds": ["a", "c", "e"]
     },
     {
       "id": "and-two",
@@ -147,9 +102,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a"
-      ]
+      "expectedIds": ["a"]
     },
     {
       "id": "or-two",
@@ -168,12 +121,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a",
-        "c",
-        "d",
-        "e"
-      ]
+      "expectedIds": ["a", "c", "d", "e"]
     },
     {
       "id": "nested-or-then-and",
@@ -202,9 +150,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a"
-      ]
+      "expectedIds": ["a"]
     },
     {
       "id": "and-nested-or",
@@ -233,10 +179,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a",
-        "d"
-      ]
+      "expectedIds": ["a", "d"]
     },
     {
       "id": "three-level",
@@ -269,11 +212,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a",
-        "d",
-        "e"
-      ]
+      "expectedIds": ["a", "d", "e"]
     },
     {
       "id": "mixed-and-precedence",
@@ -298,10 +237,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a",
-        "c"
-      ]
+      "expectedIds": ["a", "c"]
     },
     {
       "id": "first-or-ignored",
@@ -321,46 +257,26 @@
           }
         ]
       },
-      "expectedIds": [
-        "a"
-      ]
+      "expectedIds": ["a"]
     },
     {
       "id": "empty-root",
       "query": {
         "terms": []
       },
-      "expectedIds": [
-        "a",
-        "b",
-        "c",
-        "d",
-        "e"
-      ]
+      "expectedIds": ["a", "b", "c", "d", "e"]
     },
     {
       "id": "null-root",
       "query": {
         "terms": null
       },
-      "expectedIds": [
-        "a",
-        "b",
-        "c",
-        "d",
-        "e"
-      ]
+      "expectedIds": ["a", "b", "c", "d", "e"]
     },
     {
       "id": "omitted-root",
       "query": {},
-      "expectedIds": [
-        "a",
-        "b",
-        "c",
-        "d",
-        "e"
-      ]
+      "expectedIds": ["a", "b", "c", "d", "e"]
     },
     {
       "id": "empty-or-group-pruned",
@@ -377,10 +293,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a",
-        "c"
-      ]
+      "expectedIds": ["a", "c"]
     },
     {
       "id": "only-empty-groups",
@@ -399,13 +312,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a",
-        "b",
-        "c",
-        "d",
-        "e"
-      ]
+      "expectedIds": ["a", "b", "c", "d", "e"]
     },
     {
       "id": "like-raw-exact",
@@ -418,9 +325,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a"
-      ]
+      "expectedIds": ["a"]
     },
     {
       "id": "like-case-sensitive",
@@ -446,10 +351,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "c",
-        "e"
-      ]
+      "expectedIds": ["c", "e"]
     },
     {
       "id": "like-underscore-escaped",
@@ -462,9 +364,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "e"
-      ]
+      "expectedIds": ["e"]
     },
     {
       "id": "isnull-includes-local-missing",
@@ -476,10 +376,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "a",
-        "e"
-      ]
+      "expectedIds": ["a", "e"]
     },
     {
       "id": "notnull-includes-empty",
@@ -491,11 +388,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "b",
-        "c",
-        "d"
-      ]
+      "expectedIds": ["b", "c", "d"]
     },
     {
       "id": "negative-comparison-does-not-match-null",
@@ -508,10 +401,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "b",
-        "c"
-      ]
+      "expectedIds": ["b", "c"]
     },
     {
       "id": "nlike-does-not-match-null",
@@ -524,10 +414,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "b",
-        "c"
-      ]
+      "expectedIds": ["b", "c"]
     },
     {
       "id": "eq-empty-string",
@@ -540,9 +427,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "b"
-      ]
+      "expectedIds": ["b"]
     },
     {
       "id": "not-empty-string-null-excluded",
@@ -555,10 +440,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "c",
-        "d"
-      ]
+      "expectedIds": ["c", "d"]
     },
     {
       "id": "in-scalars",
@@ -567,17 +449,11 @@
           {
             "column": "name",
             "termType": "in",
-            "value": [
-              "alpha",
-              "gamma"
-            ]
+            "value": ["alpha", "gamma"]
           }
         ]
       },
-      "expectedIds": [
-        "a",
-        "d"
-      ]
+      "expectedIds": ["a", "d"]
     },
     {
       "id": "nin-scalars",
@@ -586,18 +462,11 @@
           {
             "column": "name",
             "termType": "nin",
-            "value": [
-              "alpha",
-              "gamma"
-            ]
+            "value": ["alpha", "gamma"]
           }
         ]
       },
-      "expectedIds": [
-        "b",
-        "c",
-        "e"
-      ]
+      "expectedIds": ["b", "c", "e"]
     },
     {
       "id": "in-empty-string-and-value",
@@ -606,17 +475,11 @@
           {
             "column": "note",
             "termType": "in",
-            "value": [
-              "",
-              "alpha"
-            ]
+            "value": ["", "alpha"]
           }
         ]
       },
-      "expectedIds": [
-        "b",
-        "d"
-      ]
+      "expectedIds": ["b", "d"]
     },
     {
       "id": "nin-null-excluded",
@@ -625,16 +488,11 @@
           {
             "column": "note",
             "termType": "nin",
-            "value": [
-              "alpha"
-            ]
+            "value": ["alpha"]
           }
         ]
       },
-      "expectedIds": [
-        "b",
-        "c"
-      ]
+      "expectedIds": ["b", "c"]
     },
     {
       "id": "enum-not",
@@ -647,19 +505,11 @@
           }
         ]
       },
-      "expectedIds": [
-        "a",
-        "d",
-        "e"
-      ]
+      "expectedIds": ["a", "d", "e"]
     },
     {
       "id": "authorized-scope-cannot-be-or-broadened",
-      "authorizedIds": [
-        "b",
-        "d",
-        "e"
-      ],
+      "authorizedIds": ["b", "d", "e"],
       "query": {
         "terms": [
           {
@@ -675,10 +525,7 @@
           }
         ]
       },
-      "expectedIds": [
-        "d",
-        "e"
-      ]
+      "expectedIds": ["d", "e"]
     }
   ],
   "pendingSemanticCases": [],
@@ -787,10 +634,7 @@
           {
             "column": "name",
             "termType": "in",
-            "value": [
-              "alpha",
-              1
-            ]
+            "value": ["alpha", 1]
           }
         ]
       },
@@ -803,10 +647,7 @@
           {
             "column": "name",
             "termType": "in",
-            "value": [
-              "alpha",
-              null
-            ]
+            "value": ["alpha", null]
           }
         ]
       },

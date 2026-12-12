@@ -51,6 +51,7 @@ import {
   FolderOutlined,
   MonitorOutlined,
   MobileOutlined,
+  DeleteOutlined,
 } from '@ant-design/icons-vue'
 
 export const menuIcons: Record<string, Component> = {
@@ -105,6 +106,7 @@ export const menuIcons: Record<string, Component> = {
   FolderOutlined,
   MonitorOutlined,
   MobileOutlined,
+  DeleteOutlined,
 }
 const legacy: Record<string, string> = {
   'icon-yonghuguanli': 'UserOutlined',

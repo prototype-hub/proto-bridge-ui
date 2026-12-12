@@ -7,7 +7,7 @@ import { secureId } from '@/shared/utils/secure-id'
 import { t } from '@/shared/i18n'
 import { protoPermissions as p } from '../routes/permissions'
 import { projectAllows } from '../utils/project-access'
-import { flattenPages, selectablePage, stablePageId } from '../utils/preview-location'
+import { navigablePages } from '../utils/preview-location'
 import { viewportCheckApi } from '../api/viewport-check'
 import {
   viewportCategories,
@@ -83,12 +83,12 @@ export function useViewportChecks(scope: Ref<ViewportScope | undefined>) {
   const pages = computed<ReviewPage[]>(() => {
     const value = authorized.value
     if (!value) return []
-    return flattenPages(value.context.pages).flatMap((page) => {
-      const id = stablePageId(page, value.context.pages)
-      return id && page.path && selectablePage(page, value.context.runtimeBaseUrl)
-        ? [{ pageId: id, revisionId: value.revision.id, path: page.path, name: page.name }]
-        : []
-    })
+    return navigablePages(value.context.pages, value.context.runtimeBaseUrl).map((page) => ({
+      pageId: page.pageId,
+      revisionId: value.revision.id,
+      path: page.path,
+      name: page.name,
+    }))
   })
   const pageId = ref('')
   const page = computed(() => pages.value.find((item) => item.pageId === pageId.value))

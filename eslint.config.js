@@ -4,6 +4,8 @@ import vue from 'eslint-plugin-vue'
 export default ts.config(
   {
     ignores: [
+      '**/.git',
+      '**/.git/**',
       'dist/**',
       'node_modules/**',
       'playwright-report/**',

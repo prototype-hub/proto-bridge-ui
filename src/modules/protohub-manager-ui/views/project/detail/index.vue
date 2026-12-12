@@ -19,9 +19,11 @@ import {
   EyeOutlined,
   HistoryOutlined,
   MoreOutlined,
+  DatabaseOutlined,
 } from '@ant-design/icons-vue'
 import ActionButton from '@/shared/components/ActionButton.vue'
 import { useProjectDetail } from '@/modules/protohub-manager-ui/views/project/hooks/useProjectDetail'
+import { useRevisionMigration } from '../hooks/useRevisionMigration'
 import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
 import PageContainer from '@/shared/components/PageContainer.vue'
 import LoadState from '@/shared/components/LoadState.vue'
@@ -44,6 +46,9 @@ import ProjectCover from '../components/ProjectCover.vue'
 import ProjectMetadata from '../components/ProjectMetadata.vue'
 const RevisionHistoryDrawer = defineAsyncComponent(
   () => import('@/modules/protohub-manager-ui/views/project/components/RevisionHistoryDrawer.vue'),
+)
+const RevisionMigrationDialog = defineAsyncComponent(
+  () => import('../components/RevisionMigrationDialog.vue'),
 )
 const ReviewGuestsDrawer = defineAsyncComponent(
   () => import('@/modules/protohub-manager-ui/views/project/components/ReviewGuestsDrawer.vue'),
@@ -126,6 +131,30 @@ const {
   preview,
   remove,
 } = useProjectDetail(() => !organizationProtected.value)
+const migration = useRevisionMigration(
+  computed(() => resource.data.value.project),
+  async () => {
+    const projectId = route.params.id,
+      actorId = session.user?.id
+    await refresh()
+    await nextTick()
+    // The completed row no longer has a migration trigger to receive the modal's return focus.
+    if (route.params.id === projectId && session.user?.id === actorId) listHeading.value?.focus()
+  },
+)
+async function closeMigration() {
+  const versionId = migration.target.value?.id,
+    projectId = route.params.id,
+    actorId = session.user?.id
+  migration.close()
+  await nextTick()
+  if (route.params.id !== projectId || session.user?.id !== actorId) return
+  const trigger =
+    Array.from(document.querySelectorAll<HTMLButtonElement>('[data-version-migration]')).find(
+      (button) => button.dataset.versionMigration === versionId,
+    ) || listHeading.value
+  trigger?.focus()
+}
 const prototypeProject = computed(() =>
   isPrototypeProjectType(resource.data.value.project?.projectType),
 )
@@ -236,6 +265,7 @@ watch(
           v-if="resource.data.value.project"
           class="project-detail-organization"
           :project="resource.data.value.project"
+          :blocked="resource.loading.value"
           @protect="organizationProtected = $event"
           @changed="(value) => (resource.data.value = { ...resource.data.value, project: value })"
         />
@@ -250,12 +280,14 @@ watch(
           v-if="prototypeProject && projectAllows(resource.data.value.project, 'manageShares')"
           :permission="p.share.query"
           :aria-label="t('proto.reviewGuests')"
+          :disabled="resource.loading.value"
           @click="reviewGuestsOpen = true"
           >{{ t('proto.reviewGuests') }}</permission-button
         ><permission-button
           v-if="projectAllows(resource.data.value.project, 'manageMembers')"
           :permission="p.project.save"
           :aria-label="t('proto.members')"
+          :disabled="resource.loading.value"
           @click="membersOpen = true"
           ><team-outlined />{{ t('proto.members') }}</permission-button
         ></a-space
@@ -313,6 +345,7 @@ watch(
             type="primary"
             :disabled="
               usage.loading.value ||
+              resource.loading.value ||
               !!usage.error.value ||
               usage.data.value?.versions.canCreate !== true
             "
@@ -324,6 +357,7 @@ watch(
     </capacity-notice>
     <load-state
       :loading="resource.loading.value"
+      :retain="!!resource.data.value.project"
       :error="resource.error.value"
       @retry="resource.load"
       ><div
@@ -340,7 +374,13 @@ watch(
           v-if="resource.data.value.versions.some((version) => version.migrationRequired)"
           type="warning"
           show-icon
-          :message="t('proto.revisionMigrationRequired')"
+          :message="
+            t(
+              migration.allowed.value
+                ? 'proto.revisionMigrationAdminHint'
+                : 'proto.revisionMigrationRequired',
+            )
+          "
         />
         <data-table
           class="version-table"
@@ -381,13 +421,22 @@ watch(
             </span>
             <div v-else-if="column.key === 'actions'" class="version-actions">
               <action-button
-                v-if="projectAllows(resource.data.value.project, 'read')"
-                :permission="p.version.query"
-                :label="t('proto.preview')"
-                :icon="EyeOutlined"
-                :disabled="record.status !== 'ready' || record.migrationRequired"
-                @action="preview(record)"
+                v-if="record.migrationRequired && migration.allowed.value"
+                :label="t('proto.revisionMigrationAction')"
+                :icon="DatabaseOutlined"
+                :permission="p.version.save"
+                :data-version-migration="record.id"
+                @action="migration.open(record)"
               />
+              <permission-button
+                v-else-if="projectAllows(resource.data.value.project, 'read')"
+                :permission="p.version.query"
+                type="link"
+                :aria-label="t('proto.preview')"
+                :disabled="record.status !== 'ready' || record.migrationRequired"
+                @click="preview(record)"
+                ><eye-outlined aria-hidden="true" />{{ t('proto.preview') }}</permission-button
+              >
               <action-button
                 v-if="projectAllows(resource.data.value.project, 'read')"
                 :permission="p.version.query"
@@ -459,7 +508,18 @@ watch(
             </div>
           </template>
         </data-table></div></load-state
-    ><copy-inventory-drawer
+    ><revision-migration-dialog
+      v-if="migration.target.value"
+      v-model:confirmed="migration.confirmed.value"
+      :version-name="migration.target.value.versionName"
+      :report="migration.report.value"
+      :phase="migration.phase.value"
+      :error="migration.error.value"
+      :needs-recheck="migration.needsRecheck.value"
+      :can-apply="migration.canApply.value"
+      @close="closeMigration"
+      @check="migration.check"
+      @submit="migration.submit" /><copy-inventory-drawer
       v-if="prototypeProject && copyRevision"
       :project="resource.data.value.project"
       :revision="copyRevision"

@@ -107,8 +107,9 @@ const fields = computed<QueryField[]>(() => [
         :disabled="disabled"
         :loading="loading"
         :aria-label="t('common.refresh')"
+        :title="t('common.refresh')"
         @click="emit('refresh')"
-        ><template #icon><reload-outlined /></template
+        ><template #icon><reload-outlined aria-hidden="true" /></template
       ></a-button>
     </div>
   </div>

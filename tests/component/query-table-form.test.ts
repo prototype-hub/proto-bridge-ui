@@ -143,13 +143,26 @@ describe('QueryTable composition', () => {
     expect(wrapper.emitted('search')?.[0]).toEqual([query])
     await wrapper.find('button[aria-label="Refresh"]').trigger('click')
     expect(wrapper.emitted('refresh')).toHaveLength(1)
+    const row = wrapper.find('tbody tr').element
     await wrapper.setProps({ loading: true, actionError: 'Save failed' })
-    expect(wrapper.find('[role="status"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-busy="true"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-busy="true"]').element.hasAttribute('inert')).toBe(true)
+    expect(wrapper.find('tbody tr').element).toBe(row)
+    expect(wrapper.find('tbody button').text()).toBe('Inspect Bridge')
     expect(wrapper.text()).toContain('Save failed')
     await wrapper.setProps({ loading: false, error: 'List failed' })
     const retry = wrapper.findAll('button').find((button) => button.text() === 'Retry')!
     await retry.trigger('click')
     expect(wrapper.emitted('retry')).toHaveLength(1)
+    wrapper.unmount()
+  })
+  it('shows an initial loading state without an empty table flash', () => {
+    const wrapper = mount(QueryTable<Row>, {
+      props: { rows: [], columns, loading: true },
+      global,
+    })
+    expect(wrapper.find('[role="status"]').exists()).toBe(true)
+    expect(wrapper.find('table').exists()).toBe(false)
     wrapper.unmount()
   })
   it('does not reserve layout space for conditional slots that render no content', () => {

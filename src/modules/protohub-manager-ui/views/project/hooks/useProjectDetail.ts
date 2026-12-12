@@ -60,15 +60,16 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
         if (options.signal?.aborted || !actor.current(actorEpoch))
           return { data: [], total: 0, pageIndex: 0, pageSize: 20 }
         if (loaded.id !== projectId) throw new Error(t('proto.projectUnavailable'))
-        project.value = loaded
-        if (!projectAllows(loaded, 'manageMembers')) membersOpen.value = false
         // Project administration does not imply permission to query its version contents.
         const versions = permissions.can(p.version.query)
           ? await versionsApi.query(projectId, query, options)
           : { data: [], total: 0, pageIndex: 0, pageSize: query.pageSize || 20 }
-        if (!actor.current(actorEpoch)) return { data: [], total: 0, pageIndex: 0, pageSize: 20 }
+        if (options.signal?.aborted || !actor.current(actorEpoch))
+          return { data: [], total: 0, pageIndex: 0, pageSize: 20 }
         if (versions.data.some((version) => version.projectId !== loaded.id))
           throw new Error(t('proto.projectUnavailable'))
+        project.value = loaded
+        if (!projectAllows(loaded, 'manageMembers')) membersOpen.value = false
         return versions
       } catch (cause) {
         if (!options.signal?.aborted) {
@@ -79,8 +80,6 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
       }
     },
     () => {
-      // Member changes revalidate the same project in place; failed checks and scope changes close it.
-      if (!membersOpen.value) project.value = undefined
       uploadOpen.value = false
       shareVersion.value = undefined
       historyVersion.value = undefined
@@ -107,6 +106,7 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
   }
   function upload(version?: Version) {
     if (
+      resource.loading.value ||
       !actor.current() ||
       !projectAllows(resource.data.value.project, 'edit') ||
       version?.migrationRequired
@@ -121,6 +121,7 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
   }
   function preview(version: Version, revisionId?: string) {
     if (
+      resource.loading.value ||
       !actor.current() ||
       !projectAllows(resource.data.value.project, 'read') ||
       version.projectId !== id.value ||
@@ -141,7 +142,12 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
     )
   }
   async function remove(key: string) {
-    if (!actor.current() || !projectAllows(resource.data.value.project, 'edit')) return
+    if (
+      resource.loading.value ||
+      !actor.current() ||
+      !projectAllows(resource.data.value.project, 'edit')
+    )
+      return
     const submitted = generation
     await task.run(async () => {
       try {

@@ -22,6 +22,7 @@ import type {
 } from '../types'
 import PageTree from './PageTree.vue'
 import InspectorPanel from './InspectorPanel.vue'
+import SidebarResizeHandle from '@/shared/components/SidebarResizeHandle.vue'
 const props = defineProps({
   context: { type: Object as PropType<WorkspaceContext>, required: true },
   pane: { type: String as PropType<WorkspacePane>, default: undefined },
@@ -35,6 +36,7 @@ const emit = defineEmits<{
   elementCapture: [target?: ReviewElementTarget]
 }>()
 const { t } = useI18n()
+const navWidth = ref(208)
 const {
   mode,
   anchorStatus,
@@ -198,6 +200,7 @@ function select(path: string, id?: string, page?: PrototypePage) {
     </header>
     <div
       class="workspace-body"
+      :style="{ '--workspace-nav-width': `${navWidth}px` }"
       :class="{
         'has-nav': navVisible && !isNarrow,
         'has-inspector': mode === 'inspect' && !isNarrow,
@@ -213,6 +216,14 @@ function select(path: string, id?: string, page?: PrototypePage) {
           @select="select"
         />
       </nav>
+      <sidebar-resize-handle
+        v-if="navVisible && !isNarrow"
+        v-model:width="navWidth"
+        :min="168"
+        :max="480"
+        :reserve="mode === 'inspect' ? 580 : 320"
+        :label="t('common.resizeSidebar')"
+      />
       <main class="frame-stage">
         <div
           v-if="activeElementStatus || (anchorStatus && anchorStatus !== 'ready')"
@@ -333,7 +344,15 @@ function select(path: string, id?: string, page?: PrototypePage) {
   border-bottom: 1px solid var(--color-border);
 }
 .workspace-context {
+  position: relative;
   min-width: 0;
+  padding-inline-start: 46px;
+}
+.workspace-name > :deep(.ant-btn) {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  transform: translateY(-50%);
 }
 .workspace-name,
 .workspace-controls,
@@ -364,7 +383,6 @@ function select(path: string, id?: string, page?: PrototypePage) {
   display: flex;
   min-width: 0;
   gap: var(--space-2);
-  padding-inline-start: 46px;
   color: var(--color-muted);
   font-size: var(--text-small);
 }
@@ -384,18 +402,19 @@ function select(path: string, id?: string, page?: PrototypePage) {
   display: none;
 }
 .workspace-body {
+  position: relative;
   display: grid;
   min-height: 0;
   grid-template-columns: minmax(0, 1fr);
 }
 .workspace-body.has-nav {
-  grid-template-columns: var(--layout-nav) minmax(0, 1fr);
+  grid-template-columns: var(--workspace-nav-width) minmax(0, 1fr);
 }
 .workspace-body.has-inspector {
   grid-template-columns: minmax(0, 1fr) var(--layout-inspector);
 }
 .workspace-body.has-nav.has-inspector {
-  grid-template-columns: var(--layout-nav) minmax(0, 1fr) var(--layout-inspector);
+  grid-template-columns: var(--workspace-nav-width) minmax(0, 1fr) var(--layout-inspector);
 }
 .workspace-nav {
   min-width: 0;
@@ -444,6 +463,11 @@ function select(path: string, id?: string, page?: PrototypePage) {
   left: 50%;
   z-index: var(--layer-overlay);
 }
+@container prototype-workspace (max-width: 1440px) {
+  .workspace-copy-label {
+    display: none;
+  }
+}
 @container prototype-workspace (max-width: 1100px) {
   .workspace-header {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -467,17 +491,14 @@ function select(path: string, id?: string, page?: PrototypePage) {
     grid-column: 1 / -1;
     justify-content: space-between;
   }
-  .workspace-copy-label {
-    display: none;
-  }
   .workspace-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .workspace-actions :deep(.ant-btn) {
     width: 100%;
     height: auto;
-    min-height: 32px;
+    min-height: 44px;
     white-space: normal;
     overflow-wrap: anywhere;
   }

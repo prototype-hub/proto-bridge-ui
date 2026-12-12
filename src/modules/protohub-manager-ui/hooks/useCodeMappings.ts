@@ -10,7 +10,7 @@ import { secureId } from '@/shared/utils/secure-id'
 import { t } from '@/shared/i18n'
 import { protoPermissions as p } from '../routes/permissions'
 import { projectAllows } from '../utils/project-access'
-import { flattenPages, stablePageId, selectablePage } from '../utils/preview-location'
+import { navigablePages } from '../utils/preview-location'
 import { codeMappingApi as api } from '../api/code-mapping'
 import { functionalSpecApi } from '../api/functional-spec'
 import {
@@ -66,12 +66,9 @@ export function useCodeMappings(scope: Ref<CodeMappingScope | undefined>) {
   )
   const pages = computed(() =>
     authorized.value
-      ? flattenPages(authorized.value.context.pages).flatMap((item) => {
-          const id = stablePageId(item, authorized.value!.context.pages)
-          return id && selectablePage(item, authorized.value!.context.runtimeBaseUrl)
-            ? [{ pageId: id, name: item.name, path: item.path! }]
-            : []
-        })
+      ? navigablePages(authorized.value.context.pages, authorized.value.context.runtimeBaseUrl).map(
+          (page) => ({ pageId: page.pageId, name: page.name, path: page.path }),
+        )
       : [],
   )
   const pageId = ref('')

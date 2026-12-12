@@ -26,8 +26,12 @@ const pageResult = <T>(data: T[], total = data.length): PageResult<T> => ({
 })
 function deferred<T>() {
   let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => (resolve = done))
-  return { promise, resolve }
+  let reject!: (cause: Error) => void
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done
+    reject = fail
+  })
+  return { promise, resolve, reject }
 }
 function renderList(
   fetcher: (query: PrototypeListQuery, options: RequestOptions) => Promise<PageResult<string>>,
@@ -176,15 +180,21 @@ it('clamps a deleted final page and requeries once while retaining its keyword a
 })
 
 it('keeps failed refreshes empty and aborts in-flight data when its owner unmounts', async () => {
+  const failure = deferred<PageResult<string>>()
   const pending = deferred<PageResult<string>>()
   const fetcher = vi
     .fn<(query: PrototypeListQuery, options: RequestOptions) => Promise<PageResult<string>>>()
     .mockResolvedValueOnce(pageResult(['old'], 5))
-    .mockRejectedValueOnce(new Error('Denied'))
+    .mockReturnValueOnce(failure.promise)
     .mockReturnValueOnce(pending.promise)
   const { list, wrapper } = renderList(fetcher)
   await list.resource.load()
-  await list.resource.load()
+  const refreshing = list.resource.load()
+  expect(list.resource.loading.value).toBe(true)
+  expect(list.resource.data.value).toEqual(['old'])
+  expect(list.pagination.total).toBe(5)
+  failure.reject(new Error('Denied'))
+  await refreshing
   expect(list.resource.error.value).toBe('Denied')
   expect(list.resource.data.value).toEqual([])
   expect(list.pagination.total).toBe(0)
@@ -196,6 +206,84 @@ it('keeps failed refreshes empty and aborts in-flight data when its owner unmoun
   await loading
   expect(list.resource.data.value).toEqual([])
   expect(list.pagination.total).toBe(0)
+})
+
+it('clears and aborts a retained refresh immediately when its actor or parent scope resets', async () => {
+  const pending = deferred<PageResult<string>>()
+  const fetcher = vi
+    .fn<(query: PrototypeListQuery, options: RequestOptions) => Promise<PageResult<string>>>()
+    .mockResolvedValueOnce(pageResult(['old'], 5))
+    .mockReturnValueOnce(pending.promise)
+  const { list } = renderList(fetcher)
+  await list.resource.load()
+  const refreshing = list.resource.load()
+  const signal = fetcher.mock.calls[1][1].signal as AbortSignal
+  expect(list.resource.data.value).toEqual(['old'])
+  list.resetScope()
+  expect(signal.aborted).toBe(true)
+  expect(list.resource.loading.value).toBe(false)
+  expect(list.resource.data.value).toEqual([])
+  expect(list.pagination.total).toBe(0)
+  pending.resolve(pageResult(['private old'], 95))
+  await refreshing
+  expect(list.resource.data.value).toEqual([])
+  expect(list.pagination.total).toBe(0)
+})
+
+it('retains same-project content during refresh, blocks stale row actions and clears it on failure', async () => {
+  const project: Project = {
+    id: 'p1',
+    name: 'Original',
+    createdBy: 'owner',
+    createdAt: 1,
+    updatedAt: 1,
+    ...ownerProjectAccess,
+  }
+  const version = { id: 'v1', projectId: 'p1' } as Version
+  vi.mocked(request.get).mockResolvedValue({ success: true, status: 200, result: project })
+  vi.mocked(request.post).mockResolvedValue({
+    success: true,
+    status: 200,
+    result: pageResult([version]),
+  })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/projects/:id', component: { render: () => h('div') } }],
+  })
+  await router.push('/projects/p1')
+  let state!: ReturnType<typeof useProjectDetail>
+  wrappers.push(
+    mount(
+      defineComponent({
+        setup() {
+          state = useProjectDetail()
+          return () => h('div')
+        },
+      }),
+      {
+        global: {
+          plugins: [router, projectTestPinia()],
+          provide: { [permissionKey]: { can: () => true } },
+        },
+      },
+    ),
+  )
+  await flushPromises()
+  const pending = deferred<{ success: boolean; status: number; result: Project }>()
+  vi.mocked(request.get).mockReturnValueOnce(pending.promise)
+  const refreshing = state.resource.load()
+  expect(state.resource.data.value.project?.name).toBe('Original')
+  expect(state.resource.data.value.versions).toEqual([version])
+  state.upload(version)
+  expect(state.uploadOpen.value).toBe(false)
+  pending.resolve({ success: true, status: 200, result: { ...project, name: 'Updated' } })
+  await refreshing
+  expect(state.resource.data.value.project?.name).toBe('Updated')
+  vi.mocked(request.get).mockRejectedValueOnce(new Error('Denied'))
+  await state.resource.load()
+  expect(state.resource.data.value.project).toBeUndefined()
+  expect(state.resource.data.value.versions).toEqual([])
+  expect(state.pagination.total).toBe(0)
 })
 
 it('isolates a late paged version response after changing parent project and resets all list controls', async () => {

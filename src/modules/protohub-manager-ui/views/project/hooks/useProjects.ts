@@ -93,7 +93,7 @@ export function useProjects(
     await Promise.all([resource.load(), loadUsage()])
   }
   function edit(project?: Project) {
-    if (trash.value || !actor.current()) return
+    if (resource.loading.value || trash.value || !actor.current()) return
     generation++
     if (project && !projectAllows(project, 'edit')) return
     intent.reset()
@@ -108,7 +108,7 @@ export function useProjects(
     open.value = true
   }
   async function save(draft: ProjectInput = form.value) {
-    if (!actor.current()) return
+    if (resource.loading.value || !actor.current()) return
     if (
       editId.value &&
       !projectAllows(
@@ -151,6 +151,7 @@ export function useProjects(
   }
   async function restore(project: Project) {
     if (
+      resource.loading.value ||
       !trash.value ||
       !permissions.can(p.project.save) ||
       !projectAllows(project, 'deleteProject')
@@ -173,6 +174,7 @@ export function useProjects(
   }
   async function remove(id: string) {
     if (
+      resource.loading.value ||
       !projectAllows(
         resource.data.value.find((project) => project.id === id),
         'deleteProject',
