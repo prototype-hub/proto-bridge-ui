@@ -60,7 +60,7 @@ async function initialize() {
 </script>
 <template>
   <div class="toolbar">
-    <a-space
+    <a-space wrap
       ><permission-button
         v-if="session.user?.username === 'admin'"
         :permission="systemPermissions.menu.update"

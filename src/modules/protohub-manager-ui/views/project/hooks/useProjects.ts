@@ -5,8 +5,10 @@ import { useResource } from '@/shared/composables/useResource'
 import { useTask } from '@/shared/composables/useTask'
 import { saved, deleted } from '@/shared/utils/feedback'
 import { ApiError } from '@/shared/api/errors'
+import { t } from '@/shared/i18n'
 import type {
   ProjectInput,
+  ProjectDraft,
   Project,
   ProjectUsage,
   ProjectListQuery,
@@ -57,9 +59,11 @@ export function useProjects(
   const task = useTask()
   const open = ref(false)
   const editId = ref('')
+  const savedProject = ref<Project>()
   const form = ref<ProjectInput>({ name: '', description: '' })
   const actor = useProjectActor(() => {
     generation++
+    savedProject.value = undefined
     open.value = false
     form.value = { name: '', description: '' }
     list.resetScope()
@@ -97,6 +101,7 @@ export function useProjects(
     generation++
     if (project && !projectAllows(project, 'edit')) return
     intent.reset()
+    savedProject.value = undefined
     task.error.value = ''
     editId.value = project?.id || ''
     form.value = {
@@ -107,7 +112,7 @@ export function useProjects(
     }
     open.value = true
   }
-  async function save(draft: ProjectInput = form.value) {
+  async function save(draft: ProjectDraft = form.value) {
     if (resource.loading.value || !actor.current()) return
     if (
       editId.value &&
@@ -120,28 +125,43 @@ export function useProjects(
     const submitted = generation
     await task.run(async () => {
       try {
-        const input = {
-          ...draft,
-          ...(editId.value && draft.cover === undefined && form.value.cover
-            ? { cover: form.value.cover }
-            : {}),
+        const input: ProjectInput = {
+          ...(draft.projectType ? { projectType: draft.projectType } : {}),
           name: draft.name.trim(),
           description: draft.description?.trim(),
         }
-        await (editId.value
-          ? projectsApi.update(editId.value, input)
-          : projectsApi.create(input, {
+        const targetId = editId.value || savedProject.value?.id
+        const project = targetId
+          ? await projectsApi.update(targetId, input)
+          : await projectsApi.create(input, {
               headers: {
                 'Idempotency-Key': intent.key([
                   input.name,
                   input.description,
-                  input.cover,
                   input.projectType || 'prototype',
                 ]),
               },
-            }))
+            })
+        if (submitted !== generation || !actor.current()) return
+        // Keep confirmed metadata for cover retries and reload it if the editor closes after a partial save.
+        savedProject.value = project
+        if (!editId.value) {
+          form.value.projectType = project.projectType || input.projectType
+        }
+        if (draft.coverFile || draft.removeCover) {
+          try {
+            if (draft.coverFile) await projectsApi.uploadCover(project.id, draft.coverFile)
+            else await projectsApi.removeCover(project.id)
+          } catch (cause) {
+            throw new Error(
+              t('proto.coverSaveFailed', { message: cause instanceof Error ? cause.message : '' }),
+              { cause },
+            )
+          }
+        }
         if (submitted !== generation || !actor.current()) return
         saved()
+        savedProject.value = undefined
         open.value = false
         await refresh()
       } catch (cause) {
@@ -216,6 +236,10 @@ export function useProjects(
       if (!value) {
         generation++
         intent.reset()
+        if (savedProject.value) {
+          savedProject.value = undefined
+          void refresh()
+        }
       }
     },
     { flush: 'sync' },
@@ -232,6 +256,7 @@ export function useProjects(
     task,
     open,
     editId,
+    savedProject,
     form,
     search: list.keyword,
     submitSearch: list.search,

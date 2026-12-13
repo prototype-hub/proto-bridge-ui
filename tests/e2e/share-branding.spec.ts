@@ -40,7 +40,7 @@ test('HTTP share dialog copies via the real legacy command with its modal focus 
   await page.getByLabel('用户名', { exact: true }).fill('admin')
   await page.getByLabel('密码', { exact: true }).fill('test-login-password')
   await page.getByRole('button', { name: '登录', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
   await page.goto(`${insecure}/tools/protohub/projects/p1`)
   await page.getByRole('button', { name: '分享管理', exact: true }).click()
   const dialog = page.getByRole('dialog')

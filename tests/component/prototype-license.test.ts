@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { webcrypto } from 'node:crypto'
 import { useSession } from '@/app/stores/session'
 import { ApiError } from '@/shared/api/errors'
@@ -13,6 +14,7 @@ import { hookHarness } from '../fixtures/hook-harness'
 import { fixtureLicense, fixtureAcceptedLicense, fixtureLicenseDocument } from '../fixtures/license'
 import { i18n } from '@/shared/i18n'
 import { protoLocales } from '@/modules/protohub-manager-ui/locales'
+import LicenseView from '@/modules/protohub-manager-ui/views/license/index.vue'
 
 vi.mock('@/modules/protohub-manager-ui/api/license', () => ({
   licenseApi: { get: vi.fn(), import: vi.fn(), features: vi.fn() },
@@ -64,6 +66,32 @@ async function state() {
   await flushPromises()
   return result
 }
+it('keeps license status refresh available when an extension replaces the capacity overview', async () => {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  }))
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/license', component: LicenseView }],
+  })
+  await router.push('/license')
+  const wrapper = mount(LicenseView, {
+    global: { plugins: [router, i18n] },
+    slots: {
+      overview: '<div data-capacity-overview>Capacity overview</div>',
+      installation: '<div />',
+    },
+  })
+  harnesses.push(wrapper)
+  await flushPromises()
+  expect(wrapper.find('[data-capacity-overview]').exists()).toBe(true)
+  const reads = vi.mocked(licenseApi.get).mock.calls.length
+  await wrapper.get('.license-advanced button.ant-btn').trigger('click')
+  await flushPromises()
+  expect(licenseApi.get).toHaveBeenCalledTimes(reads + 1)
+})
 it('fingerprints sorted Unicode JSON without treating it as signature verification', async () => {
   expect(await licenseFingerprint('{"z":1,"a":{"中":"文","b":2}}')).toBe(
     await licenseFingerprint('{"a":{"b":2,"中":"文"},"z":1}'),

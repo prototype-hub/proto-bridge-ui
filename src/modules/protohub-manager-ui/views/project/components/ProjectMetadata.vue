@@ -7,20 +7,19 @@ defineProps<{ project: Project }>()
 const { t } = useI18n()
 </script>
 <template>
-  <div
-    v-if="
-      project.groupName ||
-      project.tags?.length ||
-      project.archivedTime != null ||
-      (project.projectType && project.projectType !== 'prototype')
-    "
-    class="project-metadata"
-  >
-    <a-tag v-if="project.projectType && project.projectType !== 'prototype'">{{
-      contentType(project.projectType)
-        ? t(contentType(project.projectType)!.labelKey)
-        : project.projectType
-    }}</a-tag>
+  <div class="project-metadata">
+    <a-tag
+      class="project-kind"
+      :color="!project.projectType || project.projectType === 'prototype' ? 'blue' : 'purple'"
+      :bordered="false"
+      >{{
+        !project.projectType || project.projectType === 'prototype'
+          ? t('proto.projectTypePrototype')
+          : contentType(project.projectType)
+            ? t(contentType(project.projectType)!.labelKey)
+            : project.projectType
+      }}</a-tag
+    >
     <span
       v-if="project.groupName"
       class="project-group"
@@ -51,5 +50,10 @@ const { t } = useI18n()
 }
 .project-metadata :deep(.ant-tag) {
   margin: 0;
+}
+.project-kind {
+  border-radius: var(--space-3);
+  padding-inline: var(--space-2);
+  font-weight: 500;
 }
 </style>

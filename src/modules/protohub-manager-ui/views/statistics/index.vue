@@ -106,14 +106,6 @@ watch(
 </script>
 <template>
   <page-container class="statistics-page" :title="t('proto.statisticsTitle')">
-    <template #actions
-      ><router-link :to="projectsLocation" class="statistics-project-link">{{
-        t('proto.statisticsBrowseProjects')
-      }}</router-link
-      ><help-tooltip :label="t('proto.feedbackHelp')">{{
-        t('proto.statisticsScope')
-      }}</help-tooltip></template
-    >
     <div class="statistics-controls">
       <div>
         <p v-if="data" class="statistics-range">
@@ -121,6 +113,12 @@ watch(
         </p>
       </div>
       <div class="statistics-actions">
+        <router-link :to="projectsLocation" class="statistics-project-link">{{
+          t('proto.statisticsBrowseProjects')
+        }}</router-link>
+        <help-tooltip :label="t('proto.feedbackHelp')">{{
+          t('proto.statisticsScope')
+        }}</help-tooltip>
         <a-radio-group
           :value="days"
           :aria-label="t('proto.statisticsPeriod')"

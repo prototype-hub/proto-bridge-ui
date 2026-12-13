@@ -244,6 +244,7 @@ const initialMenus: ServerMenu[] = [
 ]
 let menus: ServerMenu[] = []
 let projects: Project[] = []
+const projectCovers = new Map<string, Buffer>()
 let versions: Version[] = []
 let shares: Share[] = []
 // Test clock and cleanup are fixture-only; browser time never decides server restoration rights.
@@ -320,6 +321,7 @@ function reset() {
   fixtureTime = undefined
   deletedProjects.clear()
   deletedVersions.clear()
+  projectCovers.clear()
   projects = [
     {
       id: 'p1',
@@ -548,6 +550,7 @@ function purgeExpired() {
   for (const id of expiredProjects) {
     deletedProjects.delete(id)
     projectMembers.delete(id)
+    projectCovers.delete(id)
   }
   for (const [id, revision] of revisions)
     if (expiredVersions.has(revision.versionId)) revisions.delete(id)
@@ -1066,7 +1069,9 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
   }
   if (
     (projectScope &&
-      !['_query', '_usage', '_ownership-migration', '_organization'].includes(projectScope) &&
+      !['_query', '_usage', '_types', '_ownership-migration', '_organization'].includes(
+        projectScope,
+      ) &&
       !activeProject(decodeURIComponent(projectScope))) ||
     (versionScope &&
       !['_query', '_usage'].includes(versionScope) &&
@@ -1405,6 +1410,32 @@ export async function handle(req: IncomingMessage, res: ServerResponse): Promise
         return value
       },
     )
+  } else if (/^\/prototype-hub\/projects\/[^/]+\/cover(?:\/[^/]+)?$/.test(path)) {
+    const id = decodeURIComponent(path.split('/')[3])
+    const project = activeProject(id)!
+    if (method === 'POST') {
+      const image = multipartFields(bytes, req.headers['content-type'] || '').get('file')
+      if (!image?.length || image.length > 5 * 1024 * 1024)
+        send(res, 400, null, 'Invalid cover image')
+      else {
+        const imageId = createHash('sha256').update(image).digest('base64url')
+        projectCovers.set(id, image)
+        project.cover = `/prototype-hub/projects/${id}/cover/${imageId}`
+        project.updatedAt = now()
+        send(res, 200, organizationProject(project, member ? 'u2' : 'u1'))
+      }
+    } else if (method === 'DELETE') {
+      projectCovers.delete(id)
+      project.cover = ''
+      send(res, 200, organizationProject(project, member ? 'u2' : 'u1'))
+    } else if (method === 'GET' && project.cover === path && projectCovers.has(id)) {
+      const image = projectCovers.get(id)!
+      res.writeHead(200, {
+        'Content-Type': image[0] === 0xff ? 'image/jpeg' : 'image/png',
+        'Cache-Control': 'no-store',
+      })
+      res.end(image)
+    } else send(res, 404, null, 'Cover unavailable')
   } else if (/^\/prototype-hub\/projects\/[^/]+\/versions$/.test(path) && method === 'POST') {
     const projectId = path.split('/')[3]
     const fields = multipartFields(bytes, req.headers['content-type'] || '')

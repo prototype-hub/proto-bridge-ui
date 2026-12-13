@@ -137,7 +137,7 @@ test('account binding refresh retains authorized top menus and hides desktop and
   const hydratedMenus = await menuHydration
   expect(hydratedMenus.ok()).toBe(true)
   expect(hydratedMenus.request().postDataJSON()).toEqual({ paging: false })
-  await expect(page.getByRole('heading', { name: '第三方账号', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '第三方账号', exact: true })).toBeVisible()
   await expect(page.getByText('Navigation binding', { exact: true })).toBeVisible()
   const primary = page.getByRole('navigation', { name: '一级菜单' })
   await expect(primary.getByRole('menuitem', { name: '系统管理', exact: true })).toBeVisible()

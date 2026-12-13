@@ -35,7 +35,7 @@ test('project viewer controls intersect server scope even when platform actions 
   )
   await login(page)
   await page.goto('prototype-hub/projects/p1')
-  await expect(page.getByRole('heading', { name: 'Viewer project', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Viewer project', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '预览', exact: true })).toBeVisible()
   for (const name of ['上传版本', '上传新修订', '项目成员', '分享管理', '删除'])
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)

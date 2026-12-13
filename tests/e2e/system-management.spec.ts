@@ -34,7 +34,7 @@ test('three-level menus, direct refresh, collapse and mobile navigation', async 
   await expect(
     prototypeSidebar.getByRole('menuitem', { name: '原型项目', exact: true }),
   ).toBeVisible()
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
   await prototypeSidebar.getByRole('menuitem', { name: '原型项目', exact: true }).click()
   await expect(page).toHaveURL(/\/prototype-hub$/)
   await primary.getByRole('menuitem', { name: '系统管理', exact: true }).click()
@@ -43,7 +43,7 @@ test('three-level menus, direct refresh, collapse and mobile navigation', async 
   ).toHaveCount(0)
   await page.goto('system/positions')
   await page.reload()
-  await expect(page.getByRole('heading', { name: '职位管理', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '职位管理', exact: true })).toBeVisible()
   await expect(page.locator('.pro-breadcrumb')).toHaveText('系统管理/组织与职位/职位管理/')
   await expect(page.locator('.pro-layout')).not.toHaveClass(/pro-layout-collapsed/)
   await expect(
@@ -80,7 +80,7 @@ test('three-level menus, direct refresh, collapse and mobile navigation', async 
   })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.reload()
-  await expect(page.getByRole('heading', { name: '职位管理', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '职位管理', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '打开菜单', exact: true }).click()
   const mobileGroup = page
     .locator('.ant-drawer-body .ant-menu-submenu-title')
@@ -106,7 +106,7 @@ test('three-level menus, direct refresh, collapse and mobile navigation', async 
     .locator('.ant-drawer-body')
     .getByRole('menuitem', { name: '组织管理', exact: true })
     .click()
-  await expect(page.getByRole('heading', { name: '组织管理', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '组织管理', exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).toBeHidden()
 })
 test('all retained system pages resolve and query their legacy endpoints', async ({ page }) => {
@@ -126,7 +126,7 @@ test('all retained system pages resolve and query their legacy endpoints', async
     ['system/Log/System', '系统日志'],
   ]) {
     await page.goto(path)
-    await expect(page.getByRole('heading', { name: title, exact: true }).first()).toBeVisible()
+    await expect(page.getByRole('region', { name: title, exact: true }).first()).toBeVisible()
     await expect(page.getByText('Unknown fixture endpoint')).toHaveCount(0)
   }
   expect(errors).toEqual([])

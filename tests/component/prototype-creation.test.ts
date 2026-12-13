@@ -8,7 +8,7 @@ import { request } from '@/shared/api/client'
 import { ApiError } from '@/shared/api/errors'
 import { i18n } from '@/shared/i18n'
 import { protoLocales } from '@/modules/protohub-manager-ui/locales'
-import type { UploadContext, Version } from '@/modules/protohub-manager-ui/types'
+import type { Project, UploadContext, Version } from '@/modules/protohub-manager-ui/types'
 import { projectsApi } from '@/modules/protohub-manager-ui/api'
 import { useProjects } from '@/modules/protohub-manager-ui/views/project/hooks/useProjects'
 import { useUpload } from '@/modules/protohub-manager-ui/views/project/hooks/useUpload'
@@ -147,6 +147,48 @@ it('does not attach a creation key to editing an existing project', async () => 
     name: 'Renamed',
     description: undefined,
   })
+})
+
+it('keeps a confirmed project when its cover upload fails and retries without creating another project', async () => {
+  const state = await renderProjects()
+  const project: Project = {
+    id: 'created-cover-project',
+    projectType: 'prototype',
+    name: 'Project',
+    createdBy: 'u1',
+    createdAt: 1,
+    updatedAt: 1,
+    ...ownerProjectAccess,
+  }
+  vi.spyOn(projectsApi, 'create').mockResolvedValue(project)
+  vi.spyOn(projectsApi, 'update').mockResolvedValue(project)
+  const cover = vi
+    .spyOn(projectsApi, 'uploadCover')
+    .mockRejectedValueOnce(new ApiError('Cover unavailable', 503))
+    .mockResolvedValueOnce({
+      ...project,
+      cover: '/prototype-hub/projects/created-cover-project/cover/c1',
+    })
+  const coverFile = new File(['png'], 'cover.png', { type: 'image/png' })
+  state.edit()
+  await state.save({ name: 'Project', projectType: 'prototype', coverFile })
+  expect(projectsApi.create).toHaveBeenCalledOnce()
+  expect(projectsApi.create).toHaveBeenCalledWith(
+    { name: 'Project', description: undefined, projectType: 'prototype' },
+    expect.any(Object),
+  )
+  expect(state.open.value).toBe(true)
+  expect(state.savedProject.value?.id).toBe(project.id)
+  expect(state.task.error.value).toContain('项目已保存，封面未能保存')
+  await state.save({ name: 'Project', projectType: 'prototype', coverFile })
+  expect(projectsApi.create).toHaveBeenCalledOnce()
+  expect(projectsApi.update).toHaveBeenCalledWith(project.id, {
+    name: 'Project',
+    description: undefined,
+    projectType: 'prototype',
+  })
+  expect(cover).toHaveBeenLastCalledWith(project.id, coverFile)
+  expect(state.open.value).toBe(false)
 })
 
 it('preserves an unknown upload and renews its key for changes after a confirmed rejection', async () => {

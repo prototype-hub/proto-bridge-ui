@@ -116,7 +116,7 @@ for (const language of ['zh', 'en'] as const)
         proto = protoLocales[language]
       await page.getByRole('link', { name: labels.searchEntry, exact: true }).click()
       await expect(
-        page.getByRole('heading', { name: labels.searchTitle, exact: true }),
+        page.getByRole('region', { name: labels.searchTitle, exact: true }),
       ).toBeVisible()
       await expect(page.getByText(labels.searchStart, { exact: true })).toBeVisible()
       const keyword = page.getByLabel(labels.searchKeyword, { exact: true })

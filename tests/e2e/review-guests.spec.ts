@@ -141,7 +141,7 @@ test('viewer scope hides visitor management and never queries it despite global 
   )
   await login(page)
   await page.goto('prototype-hub/projects/p1')
-  await expect(page.getByRole('heading', { name: 'Viewer project', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Viewer project', exact: true })).toBeVisible()
   await expect(
     page.getByRole('button', { name: protoLocales.zh.reviewGuests, exact: true }),
   ).toHaveCount(0)

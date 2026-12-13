@@ -4,7 +4,7 @@ export async function login(page: Page) {
   await page.getByLabel('用户名', { exact: true }).fill('admin')
   await page.getByLabel('密码', { exact: true }).fill('test-login-password')
   await page.getByRole('button', { name: '登录', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
 }
 export async function select(page: Page, label: string, option: string) {
   const field = page

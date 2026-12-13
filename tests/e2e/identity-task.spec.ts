@@ -61,5 +61,5 @@ test('captcha stays after its input and submits the latest captcha key without c
     verifyKey: 'captcha-2',
     expires: 3600000,
   })
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
 })

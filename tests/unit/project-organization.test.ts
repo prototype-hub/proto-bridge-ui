@@ -4,6 +4,7 @@ import {
   trimProjectLabel,
   validOrganization,
   safeProjectCover,
+  projectCoverResource,
 } from '@/modules/protohub-manager-ui/utils/project-organization'
 import {
   projectOrganizationFixture,
@@ -50,6 +51,20 @@ describe('project labels and cover trust boundary', () => {
     expect(safeProjectCover('https://images.example/a.png', 'https://app.example')).toBe(
       'https://images.example/a.png',
     )
+  })
+  it('authenticates only exact project cover resources, never absolute or query-suffixed URLs', () => {
+    expect(projectCoverResource('/prototype-hub/projects/p%201/cover/c1')).toEqual({
+      projectId: 'p 1',
+      imageId: 'c1',
+    })
+    for (const value of [
+      'https://images.example/prototype-hub/projects/p1/cover/c1',
+      '//images.example/prototype-hub/projects/p1/cover/c1',
+      '/prototype-hub/projects/p1/cover/c1?redirect=https://images.example',
+      '/prototype-hub/projects/p1/cover/%invalid',
+      '/cover.png',
+    ])
+      expect(projectCoverResource(value)).toBeUndefined()
   })
 })
 it('keeps favorite counters personal, supports current-state replay and intersects filters before paging', () => {

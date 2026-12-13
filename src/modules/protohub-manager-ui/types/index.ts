@@ -82,6 +82,11 @@ export interface ProjectInput {
   description?: string
   cover?: string
 }
+/** Local editor state; files are sent only through the project-owned cover endpoint. */
+export interface ProjectDraft extends ProjectInput {
+  coverFile?: File
+  removeCover?: boolean
+}
 export interface Capacity {
   used: number
   /** -1 means no count limit; admission still comes from canCreate. */

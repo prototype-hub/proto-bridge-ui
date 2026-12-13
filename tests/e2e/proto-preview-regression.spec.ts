@@ -42,10 +42,10 @@ test('project detail returns to the real default project menu under tools and pr
   await login(page)
   await expect(page).toHaveURL(/\/tools\/protohub$/)
   await page.goto('protohub/projects/p1')
-  await expect(page.getByRole('heading', { name: 'Contract project', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Contract project', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '返回', exact: true }).click()
   await expect(page).toHaveURL(/\/tools\/protohub$/)
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
   await page.goto('protohub?filter=Chinese%20title&page=2')
   await page.getByRole('button', { name: '详情', exact: true }).click()
   await expect(page).toHaveURL(
@@ -53,7 +53,7 @@ test('project detail returns to the real default project menu under tools and pr
   )
   await page.getByRole('button', { name: '返回', exact: true }).click()
   await expect(page).toHaveURL(/\/tools\/protohub\?filter=Chinese\+title&page=2$/)
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
   await expect(page.getByText('页面不存在', { exact: true })).toHaveCount(0)
 })
 

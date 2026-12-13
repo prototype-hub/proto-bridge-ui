@@ -159,11 +159,6 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
 <template>
   <page-container class="license-page" :title="t('proto.licenseTitle')">
     <ModalContextHolder />
-    <template #actions
-      ><a-button :loading="loading" :disabled="busy || !canQuery || denied" @click="state.load"
-        ><reload-outlined aria-hidden="true" />{{ t('common.refresh') }}</a-button
-      ></template
-    >
     <div
       v-if="!canQuery || denied"
       ref="resultHeading"
@@ -249,9 +244,17 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
                   >
                 </h2>
               </div>
-              <strong class="license-advanced-state">{{
-                t(`proto.licenseAdvanced_${advanced.status}`)
-              }}</strong>
+              <div class="license-advanced-actions">
+                <strong class="license-advanced-state">{{
+                  t(`proto.licenseAdvanced_${advanced.status}`)
+                }}</strong
+                ><a-button
+                  :loading="loading"
+                  :disabled="busy || !canQuery || denied"
+                  @click="state.load"
+                  ><reload-outlined aria-hidden="true" />{{ t('common.refresh') }}</a-button
+                >
+              </div>
             </div>
 
             <ul v-if="advancedFeatures.length" class="license-feature-list">
@@ -547,6 +550,13 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
   gap: var(--space-4);
   margin-bottom: var(--space-4);
 }
+.license-advanced-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
 .license-overview {
   display: grid;
   grid-template-columns: 1fr;
@@ -755,9 +765,6 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', unload))
   }
   .license-import-actions .ant-btn {
     min-height: 44px;
-  }
-  .license-page :deep(.pro-page-header) {
-    padding-inline: var(--space-4);
   }
 }
 </style>

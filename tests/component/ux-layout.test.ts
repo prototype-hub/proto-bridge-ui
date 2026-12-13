@@ -155,7 +155,7 @@ it('reuses the grouped condition row and submits recursive terms only on explici
 })
 it('defaults the recycle page to deleted projects without creation or the old detail mode toggle', async () => {
   const { wrapper } = await listPage()
-  expect(wrapper.get('h1').text()).toBe('回收站')
+  expect(wrapper.find('section[aria-label=回收站]').exists()).toBe(true)
   expect(wrapper.text()).toContain('可恢复项目')
   expect(wrapper.text()).not.toContain('新建项目')
   expect(wrapper.find('.prototype-list-mode').exists()).toBe(false)
@@ -211,7 +211,7 @@ it('does not offer project restoration to a query-only user', async () => {
 })
 it('keeps the project page on the active query with no recycle page tabs', async () => {
   const { wrapper } = await listPage('/prototype-hub')
-  expect(wrapper.get('h1').text()).toBe('原型项目')
+  expect(wrapper.find('section[aria-label=原型项目]').exists()).toBe(true)
   expect(wrapper.text()).toContain('新建项目')
   expect(wrapper.find('.prototype-list-mode').exists()).toBe(false)
   expect(request.post).toHaveBeenCalledWith(

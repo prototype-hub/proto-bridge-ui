@@ -13,7 +13,7 @@ async function login(page: Page, locale: 'zh' | 'en', user = 'admin') {
     .getByRole('button', { name: locale === 'zh' ? '登录' : 'Sign in', exact: true })
     .click()
   await expect(
-    page.getByRole('heading', {
+    page.getByRole('region', {
       name: locale === 'zh' ? '原型项目' : 'Prototype projects',
       exact: true,
     }),
@@ -148,7 +148,7 @@ for (const locale of ['zh', 'en'] as const)
       await prompt.getByRole('button', { name: labels.workItemLeave, exact: true }).click()
       await leaving
       await expect(
-        page.getByRole('heading', {
+        page.getByRole('region', {
           name: locale === 'zh' ? '原型项目' : 'Prototype projects',
           exact: true,
         }),

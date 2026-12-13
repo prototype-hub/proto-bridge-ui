@@ -119,24 +119,6 @@ const metrics = computed(() => {
 
 <template>
   <page-container class="diagnostics-page" :title="t('proto.diagnosticsTitle')">
-    <template #actions>
-      <div class="diagnostics-actions">
-        <a-button
-          type="primary"
-          :loading="loading"
-          :disabled="!canQuery || denied"
-          @click="state.load"
-        >
-          <reload-outlined aria-hidden="true" />{{ t('proto.diagnosticsRefresh') }}
-        </a-button>
-        <a-button
-          :disabled="!data || loading || denied || !canQuery || schemaInvalid"
-          @click="state.exportSnapshot"
-        >
-          <download-outlined aria-hidden="true" />{{ t('proto.diagnosticsDownload') }}
-        </a-button>
-      </div>
-    </template>
     <a-result
       v-if="!canQuery || denied"
       status="403"
@@ -185,6 +167,22 @@ const metrics = computed(() => {
             <p>{{ t('proto.diagnosticsSampledAt', { time: collectedAt }) }}</p>
           </div>
           <p>{{ t('proto.diagnosticsIndependent') }}</p>
+          <div class="diagnostics-actions">
+            <a-button
+              type="primary"
+              :loading="loading"
+              :disabled="!canQuery || denied"
+              @click="state.load"
+            >
+              <reload-outlined aria-hidden="true" />{{ t('proto.diagnosticsRefresh') }}
+            </a-button>
+            <a-button
+              :disabled="!data || loading || denied || !canQuery || schemaInvalid"
+              @click="state.exportSnapshot"
+            >
+              <download-outlined aria-hidden="true" />{{ t('proto.diagnosticsDownload') }}
+            </a-button>
+          </div>
         </div>
         <a-alert
           v-if="loading || stale"
