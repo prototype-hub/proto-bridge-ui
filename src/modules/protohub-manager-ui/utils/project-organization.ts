@@ -23,7 +23,7 @@ export function validOrganization(draft: ProjectOrganizationDraft) {
   )
 }
 
-/** Images never receive the API client or its authorization headers. */
+/** Legacy external covers never receive the API client or its authorization headers. */
 export function safeProjectCover(value: string | undefined, origin = window.location.origin) {
   // eslint-disable-next-line no-control-regex -- Reject control characters before URL parsing.
   if (!value || value.length > 1024 || /[\u0000-\u0020\u007f\\]/u.test(value)) return undefined
@@ -34,6 +34,17 @@ export function safeProjectCover(value: string | undefined, origin = window.loca
     // Protocol-relative URLs obscure the destination and are not relative application paths.
     if (value.startsWith('//')) return undefined
     return url.href
+  } catch {
+    return undefined
+  }
+}
+
+/** Only the exact private cover route can receive the signed-in user's API credential. */
+export function projectCoverResource(value: string | undefined) {
+  const match = value?.match(/^\/prototype-hub\/projects\/([^/?#]+)\/cover\/([^/?#]+)$/u)
+  if (!match) return undefined
+  try {
+    return { projectId: decodeURIComponent(match[1]!), imageId: decodeURIComponent(match[2]!) }
   } catch {
     return undefined
   }

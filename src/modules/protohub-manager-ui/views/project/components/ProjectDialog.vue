@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, watch, type PropType } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch, type PropType } from 'vue'
+import { UploadOutlined } from '@ant-design/icons-vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import {
   Alert as AAlert,
@@ -14,10 +15,9 @@ import { useResource } from '@/shared/composables/useResource'
 import { availableProjectTypes } from '@/app/modules/project-types'
 import { contentType } from '@/app/modules/extensions'
 import { useI18n } from 'vue-i18n'
-import type { ProjectInput } from '@/modules/protohub-manager-ui/types'
+import type { ProjectInput, ProjectDraft } from '@/modules/protohub-manager-ui/types'
 import FormModal from '@/shared/components/FormModal.vue'
 import ProjectCover from './ProjectCover.vue'
-import { safeProjectCover } from '@/modules/protohub-manager-ui/utils/project-organization'
 const props = defineProps({
   open: { type: Boolean, default: false },
   form: { type: Object as PropType<ProjectInput>, required: true },
@@ -25,9 +25,43 @@ const props = defineProps({
   error: { type: String, default: '' },
   editing: { type: Boolean, default: false },
 })
-const emit = defineEmits<{ close: []; save: [input: ProjectInput] }>()
+const emit = defineEmits<{ close: []; save: [input: ProjectDraft] }>()
 const { t } = useI18n()
 const localForm = reactive<ProjectInput>({ name: '', description: '', cover: '' })
+const fileInput = ref<HTMLInputElement>()
+const coverFile = ref<File>()
+const coverRemoval = ref(false)
+const coverPreview = ref('')
+const coverError = ref('')
+function resetCoverFile() {
+  if (coverPreview.value) URL.revokeObjectURL(coverPreview.value)
+  coverPreview.value = ''
+  coverFile.value = undefined
+  coverError.value = ''
+}
+function chooseCover(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || props.busy) return
+  if (
+    !['image/png', 'image/jpeg'].includes(file.type) ||
+    !file.size ||
+    file.size > 5 * 1024 * 1024
+  ) {
+    coverError.value = t('proto.coverInvalid')
+    return
+  }
+  resetCoverFile()
+  coverRemoval.value = false
+  coverFile.value = file
+  coverPreview.value = URL.createObjectURL(file)
+}
+function removeCover() {
+  resetCoverFile()
+  coverRemoval.value = true
+  localForm.cover = ''
+}
 const types = useResource(
   async (signal) => availableProjectTypes(await projectsApi.types({ signal, silent: true })),
   [],
@@ -48,7 +82,7 @@ let baseline = ''
 function canClose() {
   return (
     !props.open ||
-    JSON.stringify(localForm) === baseline ||
+    (JSON.stringify(localForm) === baseline && !coverFile.value && !coverRemoval.value) ||
     window.confirm(t('proto.discardOrganization'))
   )
 }
@@ -58,32 +92,34 @@ function close() {
 function submit() {
   if (!props.editing && !typeOptions.value.some((option) => option.value === localForm.projectType))
     return
-  const cover =
-    localForm.cover === props.form.cover ? props.form.cover : localForm.cover?.trim() || ''
   emit('save', {
     ...localForm,
     projectType: props.editing ? props.form.projectType || 'prototype' : localForm.projectType,
-    cover,
+    ...(coverFile.value ? { coverFile: coverFile.value } : {}),
+    ...(coverRemoval.value ? { removeCover: true } : {}),
   })
-}
-function validateCover(_rule: unknown, value: string | undefined) {
-  return value === props.form.cover || !value?.trim() || safeProjectCover(value.trim())
-    ? Promise.resolve()
-    : Promise.reject(new Error(t('proto.coverInvalid')))
 }
 onBeforeRouteLeave(canClose)
 onBeforeRouteUpdate(canClose)
 function beforeUnload(event: BeforeUnloadEvent) {
-  if (props.open && JSON.stringify(localForm) !== baseline) {
+  if (
+    props.open &&
+    (JSON.stringify(localForm) !== baseline || coverFile.value || coverRemoval.value)
+  ) {
     event.preventDefault()
     event.returnValue = ''
   }
 }
 onMounted(() => window.addEventListener('beforeunload', beforeUnload))
-onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
+onUnmounted(() => {
+  window.removeEventListener('beforeunload', beforeUnload)
+  resetCoverFile()
+})
 watch(
   () => props.open,
   (open) => {
+    resetCoverFile()
+    coverRemoval.value = false
     if (open) {
       Object.assign(
         localForm,
@@ -142,13 +178,78 @@ watch(
         :rows="4"
         :maxlength="2000"
         show-count /></a-form-item
-    ><a-form-item name="cover" :label="t('proto.coverUrl')" :rules="[{ validator: validateCover }]">
-      <a-input v-model:value="localForm.cover" :maxlength="1024" autocomplete="off" />
-      <project-cover
-        v-if="localForm.cover"
-        :value="localForm.cover"
-        :name="localForm.name || t('proto.projects')"
+    ><a-form-item :label="t('proto.coverImage')">
+      <div class="cover-editor">
+        <img
+          v-if="coverPreview"
+          class="cover-draft-preview"
+          :src="coverPreview"
+          :alt="t('proto.coverImage')"
+          width="96"
+          height="72"
+        />
+        <project-cover
+          v-else-if="localForm.cover"
+          :value="localForm.cover"
+          :name="localForm.name || t('proto.projects')"
+        />
+        <div class="cover-actions">
+          <a-button :disabled="busy" @click="fileInput?.click()"
+            ><template #icon><upload-outlined /></template
+            >{{
+              t(localForm.cover || coverFile ? 'proto.coverReplace' : 'proto.coverUpload')
+            }}</a-button
+          >
+          <a-button
+            v-if="localForm.cover || coverFile"
+            type="text"
+            :disabled="busy"
+            @click="removeCover"
+            >{{ t('proto.coverRemove') }}</a-button
+          >
+        </div>
+      </div>
+      <input
+        ref="fileInput"
+        class="cover-file-input"
+        type="file"
+        accept="image/png,image/jpeg"
+        :aria-label="t('proto.coverUpload')"
+        :disabled="busy"
+        @change="chooseCover"
       />
+      <p class="cover-requirements">{{ t('proto.coverRequirements') }}</p>
+      <p v-if="coverError" class="cover-error" role="alert">{{ coverError }}</p>
     </a-form-item>
   </form-modal>
 </template>
+<style scoped>
+.cover-editor,
+.cover-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.cover-draft-preview {
+  flex: 0 0 auto;
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+.cover-file-input[type='file'] {
+  display: none;
+}
+.cover-requirements,
+.cover-error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-small);
+}
+.cover-requirements {
+  color: var(--color-muted);
+}
+.cover-error {
+  color: var(--color-text);
+}
+</style>

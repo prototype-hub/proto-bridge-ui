@@ -97,12 +97,15 @@ function hasContent(name: 'toolbar' | 'filters') {
 }
 .query-table-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
 .query-table-actions {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   gap: var(--space-3);
 }
 .query-table-refresh {

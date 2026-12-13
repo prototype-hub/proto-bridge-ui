@@ -76,6 +76,30 @@ export const projectsApi = {
     (await request.post<Project>('/prototype-hub/projects', input, options)).result,
   update: async (id: string, input: ProjectInput) =>
     (await request.put<Project>(`/prototype-hub/projects/${segment(id)}`, input)).result,
+  /** Upload only after metadata is saved so cancelling an editor never replaces its cover. */
+  uploadCover: async (id: string, file: File, options?: RequestOptions) => {
+    const data = new FormData()
+    data.append('file', file)
+    return (
+      await request.post<Project>(`/prototype-hub/projects/${segment(id)}/cover`, data, options)
+    ).result
+  },
+  removeCover: async (id: string, options?: RequestOptions) =>
+    (
+      await request.remove<Project>(
+        `/prototype-hub/projects/${segment(id)}/cover`,
+        undefined,
+        options,
+      )
+    ).result,
+  coverImage: async (id: string, imageId: string, options?: RequestOptions) =>
+    (
+      await request.get<Blob>(
+        `/prototype-hub/projects/${segment(id)}/cover/${segment(imageId)}`,
+        undefined,
+        { ...options, responseType: 'blob' },
+      )
+    ).result,
   remove: (id: string) => request.remove(`/prototype-hub/projects/${segment(id)}`),
   members: async (id: string, options?: RequestOptions) =>
     (

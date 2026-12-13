@@ -3,18 +3,14 @@ defineOptions({ name: 'ProjectsView' })
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { computed, nextTick, reactive, ref, toRef, watch } from 'vue'
 import type { Project } from '@/modules/protohub-manager-ui/types'
-import {
-  Pagination as APagination,
-  Card as ACard,
-  Space as ASpace,
-  Alert as AAlert,
-} from 'ant-design-vue'
+import { Pagination as APagination, Card as ACard, Alert as AAlert } from 'ant-design-vue'
 import {
   ClockCircleOutlined,
   UndoOutlined,
   DeleteOutlined,
   EditOutlined,
   FolderOpenOutlined,
+  ArrowRightOutlined,
 } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { useProjects } from '@/modules/protohub-manager-ui/views/project/hooks/useProjects'
@@ -55,6 +51,7 @@ const {
   task,
   open,
   editId,
+  savedProject,
   form,
   search,
   submitSearch,
@@ -124,11 +121,6 @@ watch(
     :is="embedded ? 'section' : PageContainer"
     :title="embedded ? undefined : t(trash ? 'proto.projectRecycleBin' : 'proto.projects')"
   >
-    <template v-if="!embedded && !trash && session.can(p.version.query)" #actions
-      ><router-link :to="{ name: 'PrototypeHub-search' }">{{
-        t('proto.searchEntry')
-      }}</router-link></template
-    >
     <a-alert v-if="trash" type="info" show-icon :message="t('proto.projectRecycleHint')" />
     <a-alert
       v-if="trash && restoredProject"
@@ -190,7 +182,14 @@ watch(
       <h2 ref="listHeading" tabindex="-1">
         {{ t(trash ? 'proto.projectRecycleBin' : 'proto.projectListTitle') }}
       </h2>
-      <span class="muted">{{ t('proto.listResults', { count: pagination.total }) }}</span>
+      <div class="list-heading-actions">
+        <router-link
+          v-if="!embedded && !trash && session.can(p.version.query)"
+          :to="{ name: 'PrototypeHub-search' }"
+          >{{ t('proto.searchEntry') }}</router-link
+        >
+        <span class="muted">{{ t('proto.listResults', { count: pagination.total }) }}</span>
+      </div>
     </div>
     <a-alert v-if="task.error.value" type="error" :message="task.error.value" /><load-state
       :loading="resource.loading.value"
@@ -235,7 +234,7 @@ watch(
                   :text="`${t(trash ? 'proto.deletedAt' : 'proto.updatedAt')}：${new Date(project.deletedTime || project.updatedAt).toLocaleString()}`"
                 />
               </span>
-              <a-space class="project-actions" :size="4" :wrap="false" @click.stop @keydown.stop>
+              <div class="project-actions" @click.stop @keydown.stop>
                 <action-button
                   v-if="trash && projectAllows(project, 'deleteProject')"
                   :label="t('proto.restore')"
@@ -258,7 +257,7 @@ watch(
                     class="project-open"
                     :href="href"
                     :label="`${t('proto.openProject')}：${project.name}`"
-                    :icon="FolderOpenOutlined"
+                    :icon="ArrowRightOutlined"
                     @click="navigate"
                 /></router-link>
                 <action-button
@@ -279,7 +278,7 @@ watch(
                   :confirm="t('proto.projectDeleteConfirm')"
                   @action="remove(project.id)"
                 />
-              </a-space>
+              </div>
             </footer></article
         ></a-card></div
     ></load-state>
@@ -290,7 +289,7 @@ watch(
       :disabled="organizationProtected"
       @change="(current, size) => !organizationProtected && page(current, size)" />
     <project-dialog
-      :editing="!!editId"
+      :editing="!!editId || !!savedProject"
       :open="open"
       :form="form"
       :busy="task.busy.value"
@@ -311,6 +310,13 @@ watch(
   margin: 0;
   font-size: 16px;
   font-weight: 600;
+}
+.list-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }
 .project-pagination {
   display: flex;
@@ -416,8 +422,16 @@ watch(
   white-space: nowrap;
 }
 .project-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   flex: 0 0 auto;
   margin-inline-start: auto;
+}
+.project-actions :deep(.action-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 @media (max-width: 575px) {
   .project-updated {

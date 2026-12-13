@@ -6,7 +6,7 @@ async function login(page: Page, user = 'admin') {
   await page.getByLabel('用户名', { exact: true }).fill(user)
   await page.getByLabel('密码', { exact: true }).fill('test-login-password')
   await page.getByRole('button', { name: '登录', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
 }
 test.beforeEach(async ({ request }, testInfo) => {
   await request.post(new URL('/__test/reset', String(testInfo.project.use.baseURL)).toString())
@@ -19,11 +19,11 @@ test('login failures, session recovery, i18n and sign out', async ({ page }) => 
   await expect(page.getByText('Invalid credentials')).toBeVisible()
   await page.getByLabel('密码', { exact: true }).fill('test-login-password')
   await page.getByRole('button', { name: '登录', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByText('Contract project', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '语言', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Prototype projects' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Prototype projects' })).toBeVisible()
   await page.locator('.pro-user').click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
@@ -35,7 +35,7 @@ test('project cards navigate from content and keyboard without leaking operation
   await login(page)
   const openList = async () => {
     await page.goto('prototype-hub/projects?source=card')
-    await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
     return page.locator('.project-card').filter({ hasText: 'Contract project' })
   }
   let card = await openList()

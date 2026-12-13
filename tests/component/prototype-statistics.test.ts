@@ -19,6 +19,8 @@ import type { PublicShare, PrototypeStatistics } from '@/modules/protohub-manage
 
 vi.mock('@/shared/api/client', () => ({ request: { get: vi.fn() } }))
 vi.mock('@/shared/api/public-client', () => ({ publicRequest: { post: vi.fn(), get: vi.fn() } }))
+const chart = vi.hoisted(() => ({ setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() }))
+vi.mock('echarts/core', () => ({ init: vi.fn(() => chart), use: vi.fn() }))
 const wrappers: VueWrapper[] = []
 const response = <T>(result: T) => ({ success: true, status: 200, result })
 const fixture = () => fixtureStatistics(7, Date.UTC(2026, 9, 31, 4))
@@ -39,6 +41,13 @@ beforeEach(() => {
     addListener: vi.fn(),
     removeListener: vi.fn(),
   }))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
   vi.mocked(request.get).mockResolvedValue(response(fixture()))
   vi.mocked(publicRequest.post).mockResolvedValue(response(true))
 })
@@ -87,7 +96,7 @@ it('uses server totals, collected history and real project drill-downs', async (
   expect(wrapper.findAll('dd').map((node) => node.text())).toEqual(['1', '1', '2', '18'])
   expect(wrapper.text()).toContain('此前历史未采集')
   expect(wrapper.get('a[href="/prototype-hub/projects/p1?focus=shares"]').text()).toBe('管理分享')
-  expect(wrapper.get('.visit-trend svg').attributes('role')).toBe('img')
+  expect(wrapper.get('.visit-trend .trend-plot').attributes('role')).toBe('img')
   expect(wrapper.findAll('tbody tr')).toHaveLength(7)
   expect(wrapper.findAll('tbody tr')[0]!.text()).toContain('未采集')
 })
@@ -219,6 +228,36 @@ it('keeps all-uncollected and actual zero chart states distinct', () => {
   expect(uncollected.text()).toContain('尚未开始采集')
   expect(zero.text()).toContain('已开始采集')
   expect(zero.find('svg').exists()).toBe(false)
+})
+
+it('keeps missing days as gaps and formats the hovered point in the current locale', async () => {
+  const points = [
+    { date: '2026-10-29', visits: 4 },
+    { date: '2026-10-30', visits: null },
+    { date: '2026-10-31', visits: 0 },
+  ]
+  const wrapper = mount(VisitTrend, {
+    props: { points, dateLabel: (date) => date, numberLabel: (value) => `${value} visits` },
+    global: { plugins: [i18n] },
+  })
+  wrappers.push(wrapper)
+  await flushPromises()
+  const option = chart.setOption.mock.calls.at(-1)![0]
+  expect(option.series[0]).toMatchObject({
+    type: 'line',
+    connectNulls: false,
+    data: [4, null, 0],
+  })
+  expect(option.tooltip.formatter([{ dataIndex: 2 }])).toBe('2026-10-31\n分享访问次数: 0 visits')
+  expect(option.tooltip.formatter([{ dataIndex: 1 }])).toContain('未采集')
+  i18n.global.locale.value = 'en'
+  await flushPromises()
+  expect(chart.setOption.mock.calls.at(-1)![0].tooltip.formatter([{ dataIndex: 0 }])).toBe(
+    '2026-10-29\nShare opens: 4 visits',
+  )
+  await wrapper.setProps({ points: [{ date: '2026-10-31', visits: 0 }] })
+  expect(wrapper.find('.trend-plot').exists()).toBe(false)
+  expect(chart.dispose).toHaveBeenCalledOnce()
 })
 
 const granted = (): PublicShare => ({

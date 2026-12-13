@@ -74,7 +74,7 @@ test('login and top-menu clicks both choose the first accessible third-level pag
   const requests = await menuFixture(page, menus)
   await signIn(page)
   await expect(page).toHaveURL(/\/system\/user$/)
-  await expect(page.getByRole('heading', { name: '用户管理', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '用户管理', exact: true })).toBeVisible()
   expect(requests).toEqual([{ method: 'POST', body: { paging: false } }])
   const primary = page.getByRole('navigation', { name: '一级菜单' })
   await expect(primary.getByRole('menuitem').first()).toHaveText('系统导航')
@@ -104,7 +104,7 @@ test('an explicit authorized detail redirect retains its query and hash instead 
   const redirect = '/system/Role/Detail/r1?from=login#permissions'
   await signIn(page, `login?redirect=${encodeURIComponent(redirect)}`)
   await expect(page).toHaveURL(/\/system\/Role\/Detail\/r1\?from=login#permissions$/)
-  await expect(page.getByRole('heading', { name: '角色管理', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '角色管理', exact: true })).toBeVisible()
   await expect(page.getByRole('navigation', { name: '一级菜单' })).toContainText('系统导航')
 })
 

@@ -1,84 +1,134 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { init, use, type ComposeOption, type EChartsType } from 'echarts/core'
+import { LineChart, type LineSeriesOption } from 'echarts/charts'
+import {
+  GridComponent,
+  TooltipComponent,
+  type GridComponentOption,
+  type TooltipComponentOption,
+} from 'echarts/components'
+import { SVGRenderer } from 'echarts/renderers'
+
+use([LineChart, GridComponent, TooltipComponent, SVGRenderer])
+type TrendOption = ComposeOption<LineSeriesOption | GridComponentOption | TooltipComponentOption>
 const props = defineProps<{
   points: { date: string; visits: number | null }[]
   dateLabel: (date: string) => string
   numberLabel: (value: number) => string
 }>()
-const { t } = useI18n()
-const maximum = computed(() => Math.max(1, ...props.points.map((point) => point.visits || 0)))
-const segments = computed(() => {
-  const result: string[][] = []
-  let current: string[] = []
-  props.points.forEach((point, index) => {
-    if (point.visits === null) {
-      if (current.length) result.push(current)
-      current = []
-      return
-    }
-    current.push(
-      `${32 + (index / Math.max(1, props.points.length - 1)) * 536},${152 - (point.visits / maximum.value) * 128}`,
-    )
-  })
-  if (current.length) result.push(current)
-  return result
-})
+const { t, locale } = useI18n()
 const hasVisits = computed(() => props.points.some((point) => (point.visits || 0) > 0))
 const hasCollected = computed(() => props.points.some((point) => point.visits !== null))
-const plotted = computed(() =>
-  props.points.flatMap((point, index) =>
-    point.visits === null
-      ? []
-      : [
-          {
-            date: point.date,
-            visits: point.visits,
-            x: 32 + (index / Math.max(1, props.points.length - 1)) * 536,
-            y: 152 - (point.visits / maximum.value) * 128,
-          },
-        ],
-  ),
+const plot = ref<HTMLDivElement>()
+let chart: EChartsType | undefined
+let observer: ResizeObserver | undefined
+
+function render() {
+  if (!chart || !plot.value) return
+  const style = getComputedStyle(plot.value)
+  const token = (name: string) => style.getPropertyValue(name).trim()
+  chart.setOption<TrendOption>(
+    {
+      animation: false,
+      textStyle: { fontFamily: style.fontFamily },
+      grid: {
+        top: 20,
+        right: 12,
+        bottom: 12,
+        left: 8,
+        outerBoundsMode: 'same',
+        containLabel: true,
+      },
+      tooltip: {
+        trigger: 'axis',
+        renderMode: 'richText',
+        confine: true,
+        axisPointer: { type: 'line', snap: true },
+        backgroundColor: token('--color-surface'),
+        borderColor: token('--color-border'),
+        textStyle: { color: token('--color-text') },
+        formatter(params) {
+          const datum = Array.isArray(params) ? params[0] : params
+          const point = props.points[datum?.dataIndex ?? -1]
+          if (!point) return ''
+          return `${props.dateLabel(point.date)}\n${t('proto.statisticsVisits')}: ${
+            point.visits === null
+              ? t('proto.statisticsNotCollected')
+              : props.numberLabel(point.visits)
+          }`
+        },
+      },
+      xAxis: {
+        type: 'category',
+        boundaryGap: false,
+        data: props.points.map((point) => point.date),
+        axisLine: { lineStyle: { color: token('--color-border') } },
+        axisTick: { show: false },
+        axisLabel: {
+          color: token('--color-muted'),
+          formatter: props.dateLabel,
+          hideOverlap: true,
+          margin: 16,
+        },
+      },
+      yAxis: {
+        type: 'value',
+        min: 0,
+        minInterval: 1,
+        splitNumber: 3,
+        axisLabel: { color: token('--color-muted'), formatter: props.numberLabel },
+        splitLine: { lineStyle: { color: token('--color-border'), type: 'dashed' } },
+      },
+      series: [
+        {
+          type: 'line',
+          name: t('proto.statisticsVisits'),
+          data: props.points.map((point) => point.visits),
+          connectNulls: false,
+          symbolSize: 7,
+          lineStyle: { width: 2.5 },
+          itemStyle: { color: token('--color-primary') },
+          emphasis: { scale: 1.5 },
+        },
+      ],
+    },
+    { notMerge: true },
+  )
+}
+watch(
+  plot,
+  (element) => {
+    observer?.disconnect()
+    chart?.dispose()
+    chart = undefined
+    if (!element) return
+    chart = init(element, undefined, { renderer: 'svg' })
+    observer = new ResizeObserver(() => chart?.resize())
+    observer.observe(element)
+    render()
+  },
+  { flush: 'post' },
 )
+watch([() => props.points, locale, () => props.dateLabel, () => props.numberLabel], render, {
+  deep: true,
+  flush: 'post',
+})
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  chart?.dispose()
+})
 </script>
 <template>
   <figure class="visit-trend">
-    <div v-if="hasVisits" class="trend-plot">
-      <div class="trend-y-axis" aria-hidden="true">
-        <span>{{ numberLabel(maximum) }}</span
-        ><span>{{ numberLabel(0) }}</span>
-      </div>
-      <svg
-        viewBox="0 0 600 180"
-        preserveAspectRatio="none"
-        role="img"
-        :aria-label="t('proto.statisticsTrend')"
-      >
-        <line x1="32" y1="24" x2="568" y2="24" class="trend-grid" />
-        <line x1="32" y1="88" x2="568" y2="88" class="trend-grid" />
-        <line x1="32" y1="152" x2="568" y2="152" class="trend-grid" />
-        <polyline
-          v-for="(segment, index) in segments"
-          :key="index"
-          :points="segment.join(' ')"
-          class="trend-line"
-        />
-        <circle
-          v-for="point in plotted"
-          :key="point.date"
-          :cx="point.x"
-          :cy="point.y"
-          r="3"
-          class="trend-point"
-        >
-          <title>{{ dateLabel(point.date) }}: {{ numberLabel(point.visits) }}</title>
-        </circle>
-      </svg>
-      <div class="trend-x-axis" aria-hidden="true">
-        <span>{{ dateLabel(points[0]!.date) }}</span
-        ><span>{{ dateLabel(points.at(-1)!.date) }}</span>
-      </div>
-    </div>
+    <div
+      v-if="hasVisits"
+      ref="plot"
+      class="trend-plot"
+      role="img"
+      :aria-label="t('proto.statisticsTrend')"
+    />
     <p v-else class="trend-empty">
       {{ t(hasCollected ? 'proto.statisticsZeroVisits' : 'proto.statisticsUncollected') }}
     </p>
@@ -116,48 +166,10 @@ const plotted = computed(() =>
   margin: 0;
   min-width: 0;
 }
-svg {
-  display: block;
-  width: 100%;
-  height: 180px;
-  overflow: visible;
-}
 .trend-plot {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  column-gap: var(--space-2);
-}
-.trend-y-axis,
-.trend-x-axis {
-  color: var(--color-muted);
-  font-size: var(--text-small);
-  font-variant-numeric: tabular-nums;
-}
-.trend-y-axis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 16px 0 22px;
-}
-.trend-x-axis {
-  display: flex;
-  justify-content: space-between;
-  grid-column: 2;
-  gap: var(--space-3);
-}
-.trend-grid {
-  stroke: var(--color-border);
-  stroke-dasharray: 3 4;
-}
-.trend-line {
-  fill: none;
-  stroke: var(--color-primary);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.trend-point {
-  fill: var(--color-primary);
+  width: 100%;
+  height: 240px;
+  min-width: 0;
 }
 .trend-empty {
   min-height: 180px;

@@ -21,7 +21,7 @@ for (const language of ['zh', 'en'] as const) {
       if (language === 'en') await page.getByRole('button', { name: '语言', exact: true }).click()
       await page.goto('prototype-hub/statistics')
       await expect(
-        page.getByRole('heading', {
+        page.getByRole('region', {
           name: language === 'zh' ? '统计概览' : 'Overview',
           exact: true,
         }),
@@ -29,6 +29,11 @@ for (const language of ['zh', 'en'] as const) {
       await expect(page.locator('dd')).toHaveText(['1', '1', '2', '18'])
       await expect(
         page.getByRole('img', { name: language === 'zh' ? '分享访问趋势' : 'Share open trend' }),
+      ).toBeVisible()
+      const plot = page.locator('.trend-plot')
+      await plot.locator('svg path[fill="#fff"][stroke]').nth(1).hover()
+      await expect(
+        plot.getByText(language === 'zh' ? '分享访问次数: 9' : 'Share opens: 9', { exact: true }),
       ).toBeVisible()
       const daily = page.locator('.visit-trend summary')
       await daily.focus()

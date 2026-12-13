@@ -23,7 +23,7 @@ for (const language of ['zh', 'en'] as const)
       await page.goto('prototype-hub/diagnostics')
       const text = (zh: string, en: string) => (language === 'zh' ? zh : en)
       await expect(
-        page.getByRole('heading', {
+        page.getByRole('region', {
           name: text('本地运行诊断', 'Local runtime diagnostics'),
           exact: true,
         }),

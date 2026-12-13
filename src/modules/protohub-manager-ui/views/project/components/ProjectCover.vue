@@ -3,17 +3,53 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Modal as AModal, Button as AButton } from 'ant-design-vue'
 import { FolderOpenOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
-import { safeProjectCover } from '@/modules/protohub-manager-ui/utils/project-organization'
+import {
+  safeProjectCover,
+  projectCoverResource,
+} from '@/modules/protohub-manager-ui/utils/project-organization'
+import { projectsApi } from '@/modules/protohub-manager-ui/api'
+import { useSession } from '@/app/stores/session'
 const props = defineProps<{ value?: string; name: string }>()
 const { t } = useI18n()
+const session = useSession()
 const safe = computed(() => safeProjectCover(props.value))
+const source = ref('')
 const failed = ref(false),
   open = ref(false),
   trigger = ref<HTMLButtonElement>()
-watch(safe, () => {
-  failed.value = false
-  open.value = false
-})
+// Private covers use the API credential; legacy URLs load directly and never receive it.
+watch(
+  () => [props.value, session.user?.id],
+  async (_value, _previous, cleanup) => {
+    const controller = new AbortController()
+    let objectUrl = ''
+    cleanup(() => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    })
+    failed.value = false
+    open.value = false
+    source.value = ''
+    const resource = projectCoverResource(props.value)
+    if (!resource) {
+      source.value = safe.value || ''
+      return
+    }
+    if (!session.user?.id) return
+    try {
+      const blob = await projectsApi.coverImage(resource.projectId, resource.imageId, {
+        signal: controller.signal,
+        silent: true,
+      })
+      if (controller.signal.aborted) return
+      if (!['image/png', 'image/jpeg'].includes(blob.type)) throw new Error('Invalid cover')
+      source.value = objectUrl = URL.createObjectURL(blob)
+    } catch {
+      if (!controller.signal.aborted) failed.value = true
+    }
+  },
+  { immediate: true },
+)
 async function restoreFocus() {
   await nextTick()
   trigger.value?.focus()
@@ -25,14 +61,14 @@ async function restoreFocus() {
       ref="trigger"
       type="button"
       class="project-cover"
-      :disabled="!safe"
-      :aria-label="safe ? t('proto.coverPreview', { name }) : t('proto.coverUnavailable')"
+      :disabled="!source"
+      :aria-label="source ? t('proto.coverPreview', { name }) : t('proto.coverUnavailable')"
       @click="open = true"
     >
       <img
-        v-if="safe && !failed"
+        v-if="source && !failed"
         referrerpolicy="no-referrer"
-        :src="safe"
+        :src="source"
         alt=""
         width="64"
         height="48"
@@ -52,10 +88,10 @@ async function restoreFocus() {
       @after-close="restoreFocus"
     >
       <img
-        v-if="safe && !failed"
+        v-if="source && !failed"
         class="project-cover-preview"
         referrerpolicy="no-referrer"
-        :src="safe"
+        :src="source"
         :alt="name"
         width="720"
         height="480"

@@ -28,7 +28,7 @@ test('ordinary login retains its lifetime/storage policy and a failed remembered
     password: 'test-login-password',
     expires: 3600000,
   })
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
   expect(await rememberedCookie(context)).toBeUndefined()
   expect(await page.evaluate(() => localStorage.getItem('proto-bridge-ui:token'))).toBe(
     'mock-admin',
@@ -53,7 +53,7 @@ test('cookie-only browser reopening restores a verified session and keeps anonym
     password: 'test-login-password',
     expires: -1,
   })
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
   const cookie = await rememberedCookie(context)
   expect(cookie).toMatchObject({
     value: 'mock-admin',
@@ -80,7 +80,7 @@ test('cookie-only browser reopening restores a verified session and keeps anonym
       await route.continue()
     })
     await restored.goto('login?redirect=/system/user')
-    await expect(restored.getByRole('heading', { name: '用户管理', exact: true })).toBeVisible()
+    await expect(restored.getByRole('region', { name: '用户管理', exact: true })).toBeVisible()
     expect(
       requests.find((request) => request.path === '/api/user/detail')?.headers['x-access-token'],
     ).toBe('mock-admin')
@@ -105,7 +105,7 @@ test('cookie-only browser reopening restores a verified session and keeps anonym
       expect(request.headers['x-access-token']).toBeUndefined()
     }
     await restored.goto('./')
-    await expect(restored.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+    await expect(restored.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
     await restored.locator('.pro-user').click()
     await restored.getByRole('menuitem', { name: /退出$/ }).click()
     await expect(restored.getByRole('button', { name: '登录', exact: true })).toBeVisible()
@@ -147,7 +147,7 @@ test('HTTPS remembers the token with the Secure cookie attribute', async ({ page
   })
   await page.goto(`${secureOrigin}/tools/login`)
   expect(await signIn(page, true)).toMatchObject({ expires: -1 })
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
   expect(await rememberedCookie(context)).toMatchObject({
     domain: 'remember.test',
     path: '/',

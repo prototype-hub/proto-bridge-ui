@@ -64,12 +64,12 @@ test('a saved URL-only menu opens its real index page after reload while legacy 
     .click()
   await sidebar.getByRole('menuitem', { name: /自动关联日志页$/ }).click()
   await expect(page).toHaveURL(/\/system\/log\/access$/)
-  await expect(page.getByRole('heading', { name: '访问日志', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '访问日志', exact: true })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: '访问日志', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '访问日志', exact: true })).toBeVisible()
   await page.goto('system/Role')
   await page.reload()
-  await expect(page.getByRole('heading', { name: '角色管理', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '角色管理', exact: true })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -88,13 +88,13 @@ test('canonical and legacy prototype menus use the new API and keep detail, stan
   for (const url of ['protohub', 'protohub/projects', 'PrototypeHub', 'prototype-hub/projects']) {
     await page.goto(url)
     await page.reload()
-    await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
     await expect(page.getByText('Contract project', { exact: true })).toBeVisible()
   }
   await page.goto('prototype-hub?filter=kept&page=2')
   await page.getByRole('button', { name: '详情', exact: true }).click()
   await expect(page).toHaveURL(/\/prototype-hub\/projects\/p1\?filter=kept&page=2$/)
-  await expect(page.getByRole('heading', { name: 'Contract project', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Contract project', exact: true })).toBeVisible()
   const popupPromise = page.waitForEvent('popup')
   const previewSession = context.waitForEvent(
     'response',
@@ -119,7 +119,7 @@ test('canonical and legacy prototype menus use the new API and keep detail, stan
   await page.getByRole('button', { name: '返回', exact: true }).click()
   await expect(page).toHaveURL(/\/tools\/prototype-hub\?filter=kept&page=2$/)
   await page.goto('protohub/projects/p1')
-  await expect(page.getByRole('heading', { name: 'Contract project', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Contract project', exact: true })).toBeVisible()
   expect(calls.some((path) => path.startsWith('/api/protohub/'))).toBe(false)
 
   const anonymous = await context.browser()!.newContext()

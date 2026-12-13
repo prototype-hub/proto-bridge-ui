@@ -291,7 +291,7 @@ it('keeps project member administration usable without unrelated version query p
       ['prototype-hub-project:query', 'prototype-hub-project:save'].includes(String(permission)),
     true,
   )
-  expect(wrapper.text()).toContain('Private project')
+  expect(wrapper.find('section[aria-label="Private project"]').exists()).toBe(true)
   expect(wrapper.text()).toContain('项目成员')
   expect(request.post).not.toHaveBeenCalledWith(
     '/prototype-hub/versions/_query',

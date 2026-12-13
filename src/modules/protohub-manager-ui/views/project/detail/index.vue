@@ -9,7 +9,13 @@ import {
   type ComponentPublicInstance,
 } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { Space as ASpace, Tag as ATag, Alert as AAlert, Tooltip as ATooltip } from 'ant-design-vue'
+import {
+  Button as AButton,
+  Space as ASpace,
+  Tag as ATag,
+  Alert as AAlert,
+  Tooltip as ATooltip,
+} from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import {
   UploadOutlined,
@@ -257,42 +263,7 @@ watch(
   <page-container
     class="project-detail-page"
     :title="resource.data.value.project?.name || t('proto.versions')"
-    back
-    @back="router.push(projectListLocation(router, session.menus, route.query))"
-    ><template #actions
-      ><a-space wrap
-        ><project-organization-actions
-          v-if="resource.data.value.project"
-          class="project-detail-organization"
-          :project="resource.data.value.project"
-          :blocked="resource.loading.value"
-          @protect="organizationProtected = $event"
-          @changed="(value) => (resource.data.value = { ...resource.data.value, project: value })"
-        />
-        <router-link
-          v-if="prototypeProject && session.can(p.version.query) && resource.data.value.project"
-          :to="{
-            name: 'PrototypeHub-search',
-            query: { projectId: resource.data.value.project.id },
-          }"
-          >{{ t('proto.searchThisProject') }}</router-link
-        ><permission-button
-          v-if="prototypeProject && projectAllows(resource.data.value.project, 'manageShares')"
-          :permission="p.share.query"
-          :aria-label="t('proto.reviewGuests')"
-          :disabled="resource.loading.value"
-          @click="reviewGuestsOpen = true"
-          >{{ t('proto.reviewGuests') }}</permission-button
-        ><permission-button
-          v-if="projectAllows(resource.data.value.project, 'manageMembers')"
-          :permission="p.project.save"
-          :aria-label="t('proto.members')"
-          :disabled="resource.loading.value"
-          @click="membersOpen = true"
-          ><team-outlined />{{ t('proto.members') }}</permission-button
-        ></a-space
-      ></template
-    >
+  >
     <div
       v-if="
         resource.data.value.project &&
@@ -355,6 +326,45 @@ watch(
         >
       </template>
     </capacity-notice>
+    <div v-if="resource.data.value.project" class="version-list-heading">
+      <h2 ref="listHeading" tabindex="-1">{{ t('proto.versions') }}</h2>
+      <div class="version-list-actions">
+        <a-button @click="router.push(projectListLocation(router, session.menus, route.query))">{{
+          t('common.back')
+        }}</a-button>
+        <project-organization-actions
+          v-if="resource.data.value.project"
+          class="project-detail-organization"
+          :project="resource.data.value.project"
+          :blocked="resource.loading.value"
+          @protect="organizationProtected = $event"
+          @changed="(value) => (resource.data.value = { ...resource.data.value, project: value })"
+        />
+        <router-link
+          v-if="prototypeProject && session.can(p.version.query) && resource.data.value.project"
+          :to="{
+            name: 'PrototypeHub-search',
+            query: { projectId: resource.data.value.project.id },
+          }"
+          >{{ t('proto.searchThisProject') }}</router-link
+        ><permission-button
+          v-if="prototypeProject && projectAllows(resource.data.value.project, 'manageShares')"
+          :permission="p.share.query"
+          :aria-label="t('proto.reviewGuests')"
+          :disabled="resource.loading.value"
+          @click="reviewGuestsOpen = true"
+          >{{ t('proto.reviewGuests') }}</permission-button
+        ><permission-button
+          v-if="projectAllows(resource.data.value.project, 'manageMembers')"
+          :permission="p.project.save"
+          :aria-label="t('proto.members')"
+          :disabled="resource.loading.value"
+          @click="membersOpen = true"
+          ><team-outlined />{{ t('proto.members') }}</permission-button
+        >
+      </div>
+      <span class="muted">{{ t('proto.listResults', { count: pagination.total }) }}</span>
+    </div>
     <load-state
       :loading="resource.loading.value"
       :retain="!!resource.data.value.project"
@@ -365,10 +375,6 @@ watch(
         class="panel stack project-versions-panel"
         :inert="organizationProtected || undefined"
       >
-        <div class="version-list-heading">
-          <h2 ref="listHeading" tabindex="-1">{{ t('proto.versions') }}</h2>
-          <span class="muted">{{ t('proto.listResults', { count: pagination.total }) }}</span>
-        </div>
         <a-alert v-if="task.error.value" type="error" :message="task.error.value" />
         <a-alert
           v-if="resource.data.value.versions.some((version) => version.migrationRequired)"
@@ -559,13 +565,8 @@ watch(
   /></page-container>
 </template>
 <style scoped>
-.project-detail-page :deep(.pro-page-header) {
-  position: relative;
-}
 .project-detail-organization {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-6);
+  flex: none;
 }
 .project-detail-organization :deep(.organization-feedback) {
   position: fixed;
@@ -597,9 +598,18 @@ watch(
 }
 .version-list-heading {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: var(--space-4);
   justify-content: space-between;
   gap: var(--space-3);
+}
+.version-list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
 }
 .version-list-heading h2 {
   margin: 0;
@@ -690,6 +700,14 @@ watch(
   }
 }
 @media (width <= 767px) {
+  .version-list-actions {
+    order: 1;
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+  .version-list-heading > .muted {
+    margin-inline-start: auto;
+  }
   .version-table :deep(.ant-table-content) {
     overflow: visible !important;
   }

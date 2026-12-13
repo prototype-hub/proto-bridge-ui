@@ -234,5 +234,5 @@ test('narrow login keeps captcha after the input and supports preparation retry 
     verifyCode: 'A1B2C',
     verifyKey: 'layout-captcha-2',
   })
-  await expect(page.getByRole('heading', { name: '原型项目', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: '原型项目', exact: true })).toBeVisible()
 })
