@@ -55,3 +55,42 @@ it('keeps legacy external covers out of the authenticated API', async () => {
   expect(wrapper.get('img').attributes('src')).toBe('https://images.example/cover.png')
   expect(wrapper.get('img').attributes('referrerpolicy')).toBe('no-referrer')
 })
+
+it('defers private requests until the current cover is near the viewport', async () => {
+  const observers: { notify: (visible: boolean) => void; disconnect: ReturnType<typeof vi.fn> }[] =
+    []
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      disconnect = vi.fn()
+      constructor(private callback: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        observers.push({
+          notify: (isIntersecting) => this.callback([{ isIntersecting }]),
+          disconnect: this.disconnect,
+        })
+      }
+    },
+  )
+  const { wrapper } = render('/prototype-hub/projects/p1/cover/c1')
+  await flushPromises()
+  expect(projectsApi.coverImage).not.toHaveBeenCalled()
+  observers[0]!.notify(false)
+  await wrapper.setProps({ value: '/prototype-hub/projects/p1/cover/c2' })
+  expect(observers[0]!.disconnect).toHaveBeenCalled()
+  observers[0]!.notify(true)
+  await flushPromises()
+  expect(projectsApi.coverImage).not.toHaveBeenCalled()
+  observers[1]!.notify(true)
+  observers[1]!.notify(true)
+  await flushPromises()
+  expect(projectsApi.coverImage).toHaveBeenCalledExactlyOnceWith('p1', 'c2', expect.anything())
+  expect(observers[1]!.disconnect).toHaveBeenCalled()
+  expect(wrapper.get('img').attributes('src')).toBe('blob:private-cover')
+  await wrapper.setProps({ value: '/prototype-hub/projects/p1/cover/c3' })
+  wrapper.unmount()
+  expect(observers[2]!.disconnect).toHaveBeenCalled()
+  observers[2]!.notify(true)
+  await flushPromises()
+  expect(projectsApi.coverImage).toHaveBeenCalledTimes(1)
+})

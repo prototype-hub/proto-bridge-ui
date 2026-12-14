@@ -30,10 +30,24 @@
     "compose.yaml",
     "build.sh",
     "docs/OPEN_SOURCE_REVIEW.md",
-    "docs/ASSET_PROVENANCE.md"
+    "docs/ASSET_PROVENANCE.md",
+    "docs/public/API.md",
+    "docs/public/DEPLOYMENT.md",
+    "docs/public/DEVELOPMENT.md",
+    "docs/public/RELEASE.md",
+    "src/env.d.ts"
   ],
-  "directories": ["src", "public", "tests", "tools", "third-party", "docs/public"],
-  "exclude": ["**/.DS_Store", "**/__pycache__/**", "src/extensions/prototype-design-manager-ui/**"],
+  "directories": [
+    "src/app",
+    "src/modules/authentication-manager-ui",
+    "src/modules/protohub-manager-ui",
+    "src/shared",
+    "public",
+    "tests",
+    "tools",
+    "third-party"
+  ],
+  "exclude": ["**/.DS_Store", "**/__pycache__/**", "**/AGENTS.md"],
   "sourceExtensions": [
     ".java",
     ".xml",

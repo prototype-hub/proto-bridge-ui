@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useSession } from '@/app/stores/session'
 import { token } from '@/shared/auth/token'
 import { adaptMenus } from './menu-adapter'
@@ -34,6 +34,58 @@ export const router = createRouter({
     },
   ],
 })
+let watchingMenus = false
+function watchMenuRoutes(session: ReturnType<typeof useSession>) {
+  const installed = new Map<string, { route: RouteRecordRaw; remove: () => void }>()
+  const stop = watch(
+    [() => session.menus, i18n.global.locale],
+    ([menus, locale]) => {
+      const { routes, links } = adaptMenus(menus, locale)
+      const current = router.currentRoute.value
+      const next = new Map(routes.map((route) => [route.name, route]))
+      let rematch = false
+      for (const [name, entry] of installed) {
+        const route = next.get(name)
+        if (
+          route &&
+          route.path === entry.route.path &&
+          route.component === entry.route.component &&
+          JSON.stringify(route.alias) === JSON.stringify(entry.route.alias)
+        ) {
+          Object.assign(entry.route.meta!, route.meta)
+          continue
+        }
+        if (current.name === name) rematch = true
+        entry.remove()
+        installed.delete(name)
+      }
+      for (const route of routes) {
+        if (typeof route.name !== 'string' || router.hasRoute(route.name)) continue
+        installed.set(route.name, { route, remove: router.addRoute('admin', route) })
+      }
+      if (rematch) {
+        void router.replace(
+          current.name && installed.has(String(current.name))
+            ? {
+                name: current.name,
+                params: current.params,
+                query: current.query,
+                hash: current.hash,
+              }
+            : defaultPage(links),
+        )
+      }
+    },
+    { immediate: true },
+  )
+  watchingMenus = true
+  session.registerRoutes(() => {
+    stop()
+    for (const entry of installed.values()) entry.remove()
+    watchingMenus = false
+  })
+  return installed.size > 0
+}
 router.beforeEach(async (to) => {
   if (to.meta.public) return true
   if (!token.get()) return { path: '/login', query: { redirect: to.fullPath } }
@@ -42,29 +94,13 @@ router.beforeEach(async (to) => {
     const neededMenus = !to.meta.standalone
     await session.initialize(neededMenus)
     if (neededMenus) {
-      const adapted = adaptMenus(session.menus, i18n.global.locale.value)
-      let installed = false
-      for (const route of adapted.routes)
-        if (route.name && !router.hasRoute(route.name)) {
-          session.registerRoutes(router.addRoute('admin', route))
-          installed = true
-        } else if (route.name) {
-          const existing = router.getRoutes().find((record) => record.name === route.name)
-          if (existing) existing.meta.title = route.meta?.title
-        }
-      if (installed) return to.fullPath
-      if (to.path === '/') return defaultPage(adapted.links)
+      if (!watchingMenus && watchMenuRoutes(session)) return to.fullPath
+      if (to.path === '/')
+        return defaultPage(adaptMenus(session.menus, i18n.global.locale.value).links)
     }
     if (typeof to.meta.permission === 'string' && !session.can(to.meta.permission)) return '/403'
     return true
   } catch {
     return { path: '/login', query: { redirect: to.fullPath } }
-  }
-})
-watch(i18n.global.locale, (locale) => {
-  const session = useSession()
-  for (const route of adaptMenus(session.menus, locale).routes) {
-    const installed = router.getRoutes().find((record) => record.name === route.name)
-    if (installed) installed.meta.title = route.meta?.title
   }
 })

@@ -38,7 +38,11 @@ const expanded = ref(false)
 const blocked = computed(() => props.disabled || props.loading)
 const root = ref<HTMLElement>()
 defineExpose({
-  focus: () => root.value?.querySelector<HTMLInputElement>('input:not(:disabled)')?.focus(),
+  focus: () =>
+    (
+      root.value?.querySelector<HTMLInputElement>('input.query-value:not(:disabled)') ??
+      root.value?.querySelector<HTMLInputElement>('input:not(:disabled)')
+    )?.focus(),
   applyQuery,
 })
 const initialTerms = () =>

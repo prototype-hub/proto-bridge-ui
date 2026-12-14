@@ -116,10 +116,12 @@ for (const language of ['zh', 'en'] as const)
         proto = protoLocales[language]
       await page.getByRole('link', { name: labels.searchEntry, exact: true }).click()
       await expect(
-        page.getByRole('region', { name: labels.searchTitle, exact: true }),
+        page
+          .locator('.search-controls')
+          .and(page.getByRole('region', { name: labels.searchTitle, exact: true })),
       ).toBeVisible()
       await expect(page.getByText(labels.searchStart, { exact: true })).toBeVisible()
-      const keyword = page.getByLabel(labels.searchKeyword, { exact: true })
+      const keyword = page.locator('input.query-value').first()
       await keyword.fill('Privacy')
       await keyword.press('Enter')
       await expect(page.locator('.search-result-list > li')).toHaveCount(20)
@@ -170,14 +172,28 @@ for (const language of ['zh', 'en'] as const)
       await page.screenshot({ path: info.outputPath('search-scope.png'), animations: 'disabled' })
       await page.getByRole('link', { name: labels.searchClearScope, exact: true }).click()
       await expect(page.locator('.search-scope strong')).toHaveText(labels.searchAllScope)
-      await page.getByText(labels.searchMATERIAL, { exact: true }).click()
+      const select = async (selector: string, label: string) => {
+        await page.locator(selector).first().locator('.ant-select-selector').click()
+        await page
+          .locator('.ant-select-dropdown:visible .ant-select-item-option')
+          .getByText(label, { exact: true })
+          .click()
+      }
+      await select('.search-type-select', labels.searchMATERIAL)
+      await expect(keyword).toHaveValue('')
+      await select('.query-field', labels.searchField_sourceName)
+      await keyword.fill('Privacy')
+      await keyword.press('Enter')
       await expect(page.locator('.search-result-list > li')).toHaveCount(1)
       await page.screenshot({
         path: info.outputPath('search-materials.png'),
         animations: 'disabled',
       })
       await openSource('.revision-materials')
-      await page.getByText(labels.searchFEEDBACK, { exact: true }).click()
+      await select('.search-type-select', labels.searchFEEDBACK)
+      await expect(keyword).toHaveValue('')
+      await keyword.fill('Privacy')
+      await keyword.press('Enter')
       await expect(page.locator('.search-result-list > li')).toHaveCount(1)
       await page.screenshot({
         path: info.outputPath('search-feedback.png'),
@@ -212,7 +228,7 @@ for (const language of ['zh', 'en'] as const)
       await expect(page.getByText(labels.searchNoMatches, { exact: true })).toBeVisible()
       await keyword.fill(' ')
       await keyword.press('Enter')
-      await expect(page.getByText(labels.searchInvalidKeyword, { exact: true })).toBeVisible()
+      await expect(page.getByText(labels.searchInvalidQuery, { exact: true })).toBeVisible()
       await expect(keyword).toBeFocused()
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(
         false,
@@ -243,8 +259,8 @@ test('F20 visible server recovery, invalid scopes and controlled source markers'
         })
       : route.continue(),
   )
-  await page.getByLabel('关键词', { exact: true }).fill('retry')
-  await page.getByRole('button', { name: '搜索', exact: true }).click()
+  await page.locator('input.query-value').first().fill('retry')
+  await page.locator('.pro-query').getByRole('button', { name: '搜索', exact: true }).click()
   await expect(page.getByText(searchLocales.zh.searchFailed, { exact: true })).toBeVisible()
   failed = false
   await page.getByRole('button', { name: searchLocales.zh.searchRetry, exact: true }).click()

@@ -4,7 +4,13 @@ README保留Docker、Nginx和子路径配置示例。构建时 `VITE_*` 决定�
 
 ## 本地镜像与 Compose
 
-先运行 `pnpm install --frozen-lockfile` 和 `pnpm build`。`Dockerfile` 只打包已生成的 `dist/`；`build.sh` 也可依次构建前端和镜像，镜像名通过 `FRONTEND_IMAGE` 设置，默认 `proto-bridge-ui:local`，不会自动推送。
+`Dockerfile` 只打包已生成的 `dist/`。仅构建本地镜像时，使用以下命令。
+
+```bash
+pnpm install --frozen-lockfile && pnpm build && docker build -t proto-bridge-ui:local .
+```
+
+`build.sh` 会清空 `dist/` 并在构建后尝试推送镜像，前序失败仍可能推送同名旧镜像。仅在确认发布目标和产物后使用发布流程。需要本地启动服务时，可使用 Compose。
 
 ```bash
 export API_BASE_PATH=http://host.docker.internal:8845/
@@ -17,7 +23,9 @@ Compose 不依赖外部命名网络，提供宿主机网关映射。上例适用
 
 ## 部署验收
 
-生产使用HTTPS，保留history回退，正确处理`/api`前缀与上游末尾斜杠，上传限额与后端一致。容器里的localhost指自身，后端地址使用共享网络服务名或实际外部地址。前端静态目录不保存业务数据库，备份由后端和基础设施负责。
+生产使用HTTPS，保留history回退，正确处理`/api`前缀与上游末尾斜杠。容器里的localhost指自身，后端地址使用共享网络服务名或实际外部地址。前端静态目录不保存业务数据库，备份由后端和基础设施负责。
+
+新建版本 `POST /api/prototype-hub/projects/{projectId}/versions` 和上传修订 `PUT /api/prototype-hub/versions/{id}` 的路径允许 512 MiB 请求体，容纳默认 500 MiB 文件及 multipart 元数据。其他 API 保持 500 MiB。逐层核对代理限额、上游路径、查询参数和主机名解析。验收时用两条路径分别验证 499 MiB、500 MiB 与超出文件上限 1 字节的样本，确认后端仍拒绝超限文件，失败时不改变版本用量。
 
 恢复验收应同时检查备份前的评审身份、邀请、文字线程及相关回执是否保留原归属、期限和撤销状态，公开页面不能显示内部备注及其数量、时间或版本变化。前端静态目录或浏览器存储不能代替后端九张评审表、数据库回执、配置密钥和文件的联合备份；恢复后仍使用精确受信Origin及原Cookie路径，不通过放宽CORS或延长身份期限兼容旧授权。
 

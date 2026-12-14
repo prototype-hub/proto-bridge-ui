@@ -19,11 +19,13 @@ const failed = ref(false),
   trigger = ref<HTMLButtonElement>()
 // Private covers use the API credential; legacy URLs load directly and never receive it.
 watch(
-  () => [props.value, session.user?.id],
+  [trigger, () => props.value, () => session.user?.id],
   async (_value, _previous, cleanup) => {
     const controller = new AbortController()
+    let observer: IntersectionObserver | undefined
     let objectUrl = ''
     cleanup(() => {
+      observer?.disconnect()
       controller.abort()
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     })
@@ -35,7 +37,25 @@ watch(
       source.value = safe.value || ''
       return
     }
-    if (!session.user?.id) return
+    const target = trigger.value
+    if (!session.user?.id || !target) return
+    // Native image lazy loading cannot defer the authenticated request that produces its blob.
+    if (typeof IntersectionObserver !== 'undefined') {
+      const visible = await new Promise<boolean>((resolve) => {
+        controller.signal.addEventListener('abort', () => resolve(false), { once: true })
+        observer = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+              observer?.disconnect()
+              resolve(true)
+            }
+          },
+          { rootMargin: '200px' },
+        )
+        observer.observe(target)
+      })
+      if (!visible || controller.signal.aborted) return
+    }
     try {
       const blob = await projectsApi.coverImage(resource.projectId, resource.imageId, {
         signal: controller.signal,
@@ -103,17 +123,6 @@ async function restoreFocus() {
   </span>
 </template>
 <style scoped>
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
 .project-cover-wrap {
   display: inline-flex;
   flex: 0 0 auto;

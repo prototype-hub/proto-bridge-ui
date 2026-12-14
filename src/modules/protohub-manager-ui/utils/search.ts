@@ -1,6 +1,24 @@
+import type { QueryTerm } from '@/shared/api/types'
 import { previewIdentity } from './preview-location'
 import { demoTarget } from './demo-script'
 import type { PrototypeSearchResult, SearchScope } from '../types/search'
+
+export function singleSearchTerm(terms: QueryTerm[]) {
+  while (terms.length === 1) {
+    const [term] = terms
+    if (term.terms?.length) {
+      terms = term.terms
+      continue
+    }
+    if (term.column && term.column !== 'materialType' && typeof term.value === 'string') {
+      if (term.termType === 'like')
+        return { column: term.column, value: term.value.replace(/^%|%$/g, '') }
+      if (!term.termType || term.termType === 'eq')
+        return { column: term.column, value: term.value }
+    }
+    break
+  }
+}
 
 /** Only opaque scope IDs and a controlled tool marker may enter a source URL. */
 export function searchScope(query: Record<string, unknown>): SearchScope | null {
