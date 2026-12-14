@@ -4,6 +4,7 @@ import { computed, ref, watch, type Ref } from 'vue'
 import { useSession } from '@/app/stores/session'
 import { useResource } from '@/shared/composables/useResource'
 import { t } from '@/shared/i18n'
+import { singleSearchTerm } from '../utils/search'
 import { prototypeSearchApi } from '../api/search'
 import { protoPermissions } from '../routes/permissions'
 import type { PrototypeSearchPage, SearchScope, SearchType } from '../types/search'
@@ -38,12 +39,13 @@ export function usePrototypeSearch(scope: Readonly<Ref<SearchScope | null>>) {
   }, undefined)
   function submit(input?: Query) {
     if (input) {
-      if (!input.terms?.length) {
+      const text = singleSearchTerm(input.terms || [])?.value
+      if (!input.terms?.length || (text !== undefined && !text.trim())) {
         invalid.value = t('proto.searchInvalidQuery')
         return false
       }
       submittedTerms.value = cloneQueryTerms(input.terms)
-      submitted.value = ''
+      submitted.value = text || ''
       invalid.value = ''
       pageIndex.value = 0
       void resource.load()

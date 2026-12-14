@@ -98,18 +98,33 @@ class SourceExportTest(unittest.TestCase):
             exporter['export'](self.root, output, self.rules)
         self.assertEqual(content, (output / 'src/brand.png').read_bytes())
 
-    def test_private_design_extension_is_excluded_from_source_export(self):
+    def test_release_allowlist_keeps_the_same_manifest_with_local_extensions_and_drafts(self):
         repository = Path(__file__).resolve().parent.parent
-        actual = json.loads((repository / 'open-source-export.json').read_text())
-        self.rules['exclude'] = actual['exclude']
-        private = self.root / 'src/extensions/prototype-design-manager-ui'
-        private.mkdir(parents=True)
-        (private / 'implementation.ts').write_text('private implementation\n')
-        output = self.base / 'public-export'
-        with contextlib.redirect_stdout(io.StringIO()):
-            exporter['export'](self.root, output, self.rules)
-        self.assertTrue((output / 'src/a.py').is_file())
-        self.assertFalse((output / 'src/extensions/prototype-design-manager-ui').exists())
+        rules = json.loads((repository / 'open-source-export.json').read_text())
+        # PNG validation is exercised separately with the real assets.
+        rules.pop('binaryAssets')
+        for directory in rules['directories']:
+            (self.root / directory).mkdir(parents=True, exist_ok=True)
+        public = 'src/app/main.ts'
+        for name in [*rules['files'], public]:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('public')
+
+        def manifest(name):
+            output = self.base / name
+            with contextlib.redirect_stdout(io.StringIO()):
+                exporter['export'](self.root, output, rules)
+            return json.loads((output / 'SOURCE_MANIFEST.json').read_text())['files']
+
+        clean = manifest('clean')
+        self.assertIn(public, {row['path'] for row in clean})
+        for name in ('src/extensions/local/index.ts', 'src/extensions/local/.gitignore',
+                     'src/modules/local/index.ts', 'docs/public/draft.md', 'AGENTS.md'):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('local')
+        self.assertEqual(clean, manifest('mixed'))
 
     def test_rejects_forged_reviewed_png_even_with_matching_hash(self):
         self.reviewed_png(b'not-a-png')

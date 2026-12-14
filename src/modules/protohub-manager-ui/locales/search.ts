@@ -1,5 +1,6 @@
 export const searchLocales = {
   zh: {
+    searchField_conditions: '符合查询条件',
     searchField_text: '正文命中',
     searchField_textContent: '文档正文命中',
     searchField_businessTerm: '业务词命中',
@@ -65,6 +66,7 @@ export const searchLocales = {
     searchScopeProject: '仅搜此项目',
   },
   en: {
+    searchField_conditions: 'Matches search criteria',
     searchField_text: 'Message or copy match',
     searchField_textContent: 'Document body match',
     searchField_businessTerm: 'Business term match',

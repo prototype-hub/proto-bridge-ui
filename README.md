@@ -178,7 +178,7 @@ pnpm dev:mock
 cp .env.example .env.local
 ```
 
-本地后端默认监听 `127.0.0.1:8080`，可将 `.env.local` 配置为：
+未设置 `VITE_API_PROXY_TARGET` 时，开发服务器将 `/api` 转发到 `http://127.0.0.1:8080`。其他后端需显式配置。Mock 模式关闭此代理。以下是本机 `.env.local` 示例。
 
 ```dotenv
 VITE_APP_BASE_API=/api
@@ -215,14 +215,14 @@ Vite 当前不会移除 `/api` 前缀，因此上例中的后端应能处理 `/a
 
 ### 构建时环境变量
 
-| 变量                    | `.env.example` 默认值 | 说明                                                 |
-| ----------------------- | --------------------- | ---------------------------------------------------- |
-| `VITE_APP_BASE_API`     | `/api`                | 浏览器访问后端的基础路径                             |
-| `VITE_API_PROXY_TARGET` | 见 `.env.example`     | 仅用于本地开发服务器的示例代理目标；公开发布前应替换 |
-| `VITE_PUBLIC_PATH`      | `/`                   | Vite 构建与 Vue Router 基路径，例如 `/tools/`        |
-| `VITE_TOKEN_KEY`        | `X-Access-Token`      | 管理端令牌请求头名称                                 |
-| `VITE_LANGUAGE_HEADER`  | `Accept-Language`     | 语言请求头名称                                       |
-| `VITE_LEGACY_TOKEN_KEY` | `X-Access-Token`      | 从旧部署迁移自定义令牌存储键时使用                   |
+| 变量                    | `.env.example` 默认值 | 说明                                          |
+| ----------------------- | --------------------- | --------------------------------------------- |
+| `VITE_APP_BASE_API`     | `/api`                | 浏览器访问后端的基础路径                      |
+| `VITE_API_PROXY_TARGET` | 见 `.env.example`     | 仅配置本地开发代理，生产上游由 Nginx 配置     |
+| `VITE_PUBLIC_PATH`      | `/`                   | Vite 构建与 Vue Router 基路径，例如 `/tools/` |
+| `VITE_TOKEN_KEY`        | `X-Access-Token`      | 管理端令牌请求头名称                          |
+| `VITE_LANGUAGE_HEADER`  | `Accept-Language`     | 语言请求头名称                                |
+| `VITE_LEGACY_TOKEN_KEY` | `X-Access-Token`      | 从旧部署迁移自定义令牌存储键时使用            |
 
 所有 `VITE_*` 变量都会在构建时写入静态资源。生产值变化后必须重新执行 `pnpm build`；不要在这些变量中存放秘密。
 
@@ -299,9 +299,7 @@ pnpm preview
 仓库中的 `Dockerfile` 是 Nginx 运行时镜像，不包含 Node 构建阶段。构建镜像前必须先生成 `dist/`：
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm build
-docker build -t proto-bridge-ui:local .
+pnpm install --frozen-lockfile && pnpm build && docker build -t proto-bridge-ui:local .
 ```
 
 假设后端容器已经以 `proto-bridge-api` 为名称加入 `proto-bridge` 网络，可启动前端：
@@ -343,9 +341,9 @@ docker compose config --quiet
 docker compose up -d --build
 ```
 
-Compose 提供 `host.docker.internal:host-gateway` 映射；后端位于其他服务器时填写其受控地址，若改用共享 Docker 网络则填写该网络的后端服务名。`API_BASE_PATH` 未设置或为空时，Compose 和入口脚本都会拒绝启动；入口脚本仅接受 HTTP(S) 上游。
+Compose 提供 `host.docker.internal:host-gateway` 映射，后端位于其他服务器时填写其受控地址，若改用共享 Docker 网络则填写该网络的后端服务名。Compose 要求设置非空的 `API_BASE_PATH`，部署时应自行核对 HTTP(S) 地址和末尾斜杠。
 
-`build.sh` 先执行前端构建再构建本地镜像，失败立即停止，不自动推送。需要指定镜像名时可运行 `FRONTEND_IMAGE=proto-bridge-ui:1.0.0 ./build.sh`；Compose 的 `FRONTEND_IMAGE` 可使用同一值。推送由维护者按实际仓库权限另行执行。
+**本地构建请使用上面的命令。** `build.sh` 会清空 `dist/`，执行前端和镜像构建，随后尝试 `docker push`。脚本没有设置失败即停，构建失败后仍可能推送同名旧镜像。发布前先核对脚本实际使用的目标、标签和产物。
 
 生产发布建议使用不可变镜像标签，并保留前一个可运行标签用于回滚。
 
@@ -393,6 +391,11 @@ server {
         proxy_buffering off;
         proxy_read_timeout 30m;
         proxy_send_timeout 30m;
+
+        location ~ ^/api/(?<upload_path>prototype-hub/(?:projects/[a-zA-Z0-9_-]+/versions|versions/[a-zA-Z0-9-][a-zA-Z0-9_-]*))$ {
+            client_max_body_size 512m;
+            proxy_pass http://127.0.0.1:8845/$upload_path$is_args$args;
+        }
     }
 
     location ~* \.(?:ico|css|js|gif|jpe?g|png|woff2?|eot|ttf|svg|otf)$ {
@@ -403,7 +406,9 @@ server {
 }
 ```
 
-上面的 `proxy_pass` 以 `/` 结尾，会移除匹配到的 `/api/` 前缀。后端自身要求 `/api/` 时，将它改为 `http://127.0.0.1:8845/api/`，或者使用符合现有网关规则的地址。
+上面的 `proxy_pass` 移除 `/api/` 前缀。后端要求保留前缀时，两处上游地址均改用 `http://127.0.0.1:8845/api/`，上传路径保留其后的 `$upload_path$is_args$args`。使用域名的变量代理需配置可用的 Nginx `resolver`。
+
+后端默认文件上限为 500 MiB。新建版本和上传新修订的请求体上限为 512 MiB，给 multipart 边界和元数据预留空间。其他 API 保持 500 MiB。外层代理也需按路径配置限额。
 
 检查并重载 Nginx：
 
@@ -450,6 +455,11 @@ server {
         proxy_read_timeout 30m;
         proxy_send_timeout 30m;
         client_max_body_size 500m;
+
+        location ~ ^/api/(?<upload_path>prototype-hub/(?:projects/[a-zA-Z0-9_-]+/versions|versions/[a-zA-Z0-9-][a-zA-Z0-9_-]*))$ {
+            client_max_body_size 512m;
+            proxy_pass http://127.0.0.1:8845/$upload_path$is_args$args;
+        }
     }
 }
 ```

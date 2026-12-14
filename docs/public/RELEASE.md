@@ -16,6 +16,8 @@ python3 tools/export-source.py
 python3 tools/export-source.py --output /tmp/proto-source-review
 ```
 
+以已复核的干净社区源码副本为输入。新增公开模块或文档时，须在 `open-source-export.json` 中逐项登记。允许递归的目录仍可能包含未跟踪文件，发布前按路径和 SHA-256 核对清单与候选源码的差异。
+
 导出只选取 `open-source-export.json` 明确允许的源码、配置与公共文档，不依赖 `.git`。它拒绝符号链接、源目录内部/祖先输出位置及覆盖已有目录；不复制 `.env`、本地配置、运行数据、依赖/构建产物、IDE 文件、内部审计证据、截图或测试追踪。`SOURCE_MANIFEST.json` 记录每个文件的 SHA256 和大小，并记录有限敏感模式扫描的范围。
 
 导出前后均检查敏感模式，并递归校验全部选中文档的本地链接已选入导出。扫描并不证明无所有秘密/无漏洞/已完成权属核实；正式公开前仍需人工审阅清单与实际文件。若引入旧 Git 历史，需要额外审查完整历史；不要将旧 `.git` 或本地目录整包上传。
@@ -38,7 +40,9 @@ pnpm licenses:release
 
 `agent-base@6.0.2` 与 `https-proxy-agent@5.0.1` 将完整 MIT 文本放在 README 的 License 段，已按 npm `gitHead` 对应的官方提交核对原文，并在 `third-party/supplements.json` 记录精确版本、来源和 SHA256；新增版本缺少许可文本仍会失败，不自动套用旧版本例外。
 
-安装须使用 `packageManager` 固定的 pnpm 9.15.9；旧版 9.0.6 不支持依赖移除覆盖。当前仅移除 `ant-design-vue@4.2.6>dom-scroll-into-view` 这条未使用的声明依赖边：该版本发布包的代码无此引用，全新冻结安装、生产构建及实际控件流程仍须验证。许可清单和 SBOM 的生产闭包只接受根配置中精确“父包名@版本>子包名”的显式移除，其他缺失的必要依赖继续报错；升级父包后不得自动沿用该例外。
+安装须使用 `packageManager` 固定的 pnpm 9.15.9；旧版 9.0.6 不支持依赖移除覆盖。生产依赖仅移除 `ant-design-vue@4.2.6>dom-scroll-into-view` 这条未使用的声明依赖边：该版本发布包的代码无此引用，全新冻结安装、生产构建及实际控件流程仍须验证。许可清单和 SBOM 的生产闭包只接受根配置中精确“父包名@版本>子包名”的显式移除，其他缺失的必要依赖继续报错；升级父包后不得自动沿用该例外。
+
+从同一冻结安装环境运行 `pnpm sbom`，重新生成 `docs/sbom.json` 和 `docs/dependency-licenses.json`。按名称和精确版本核对所有直接运行依赖与实际依赖闭包，并核对本次构建的许可全文和清单。依赖覆盖还包括下文的测试工具例外。
 
 `pnpm sbom` 是当前安装环境清单，不能证明所有目标平台可选包、实际bundle或许可证义务均已核对；发布时结合 lock、实际产物与完整文本审查。默认素材来源见 [素材说明](../ASSET_PROVENANCE.md)，外部品牌/上传内容由其提供者确认权利。
 
@@ -84,6 +88,10 @@ pnpm audit:dependencies
 在新导出的源码目录执行 `pnpm install --frozen-lockfile` 与 `pnpm build`，不要复制原工作区的 `node_modules`、`dist` 或 `.env.local`。真实后端浏览器入口是 `pnpm test:e2e:live`（`playwright.live.config.ts`），与默认 Mock 测试隔离，使用不加载 `.env` 的专用配置预览生产 `dist`；由配套后端 `tools/verify-runtime.py` 的 `--frontend-dir` 参数提供随机隔离实例和临时账号，接线要求见[开发指南](DEVELOPMENT.md)。
 
 记录实际产物、浏览器和样本范围。原创 HTML 多页样本通过不能证明全部 Axure 导出能力、生产 Nginx 或其他浏览器均兼容；不公开运行时账号、令牌、分享 URL、截图或追踪。运行检查与第三方许可、安全扫描及目标部署验收分别执行。
+
+## 发行证据
+
+每个候选在内部保留一份记录，列出参与仓库的提交 SHA、扩展装配方式、worker 版本、工具链和配置类别。关联源码清单、锁文件、dist 文件清单和配套 JAR的 SHA-256 及最终镜像摘要。分别记录 Mock、真实后端、目标环境的命令、时间、结果和未测项。输入变化后标明受影响的检查并重跑，记录中不写凭据或私有配置值。
 
 ## 手动发布门禁与兼容范围
 
