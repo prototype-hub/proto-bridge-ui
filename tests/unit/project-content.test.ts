@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { effectScope, reactive, type EffectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { extensions, type ProjectContentType } from '@/app/modules/extensions'
-import { availableProjectTypes } from '@/app/modules/project-types'
+import { availableProjectTypes, installedProjectMenus } from '@/app/modules/project-types'
 import { usePreview } from '@/modules/protohub-manager-ui/views/preview/hooks/usePreview'
 import { usePublicShare } from '@/modules/protohub-manager-ui/views/share/hooks/usePublicShare'
 import { projectsApi, versionsApi, publicApi } from '@/modules/protohub-manager-ui/api'
@@ -155,4 +155,26 @@ it('keeps the public password grant when canonicalizing a fixed content frame li
   await flushPromises()
   expect(state.resource.data.value.content?.share.accessKey).toBe('key')
   expect(publicApi.get).toHaveBeenCalledTimes(1)
+})
+
+it('keeps granted menus only while their content module is installed on both sides', async () => {
+  const root = {
+    id: 'group',
+    code: 'group',
+    name: 'Group',
+    children: [
+      { id: 'list', code: 'prototype-hub/Project', name: 'Project' },
+      { id: 'example', code: 'prototype-hub/Example', name: 'Example' },
+    ],
+  }
+  const menu = [root]
+  expect(
+    (await installedProjectMenus(menu, async () => []))[0].children?.map((child) => child.id),
+  ).toEqual(['list'])
+  expect(
+    await installedProjectMenus(menu, async () => [
+      { value: 'example', available: true, labelKey: 'type' },
+    ]),
+  ).toEqual(menu)
+  expect(root.children).toHaveLength(2)
 })

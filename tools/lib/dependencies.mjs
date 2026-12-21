@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { dirname, join, parse } from 'node:path'
 
 export const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'))
@@ -52,6 +52,15 @@ export function runtimeDependencies(root) {
     }
   }
   visit(source, true)
+  // Local extensions can carry independent manifests and lockfiles.
+  const extensions = join(root, 'src/extensions')
+  if (existsSync(extensions)) {
+    for (const name of readdirSync(extensions)) {
+      const dir = join(extensions, name)
+      const manifest = join(dir, 'package.json')
+      if (existsSync(join(dir, 'index.ts')) && existsSync(manifest)) visit(manifest, true)
+    }
+  }
   return [...packages.values()].sort(
     (a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version),
   )

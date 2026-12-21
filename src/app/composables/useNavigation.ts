@@ -1,11 +1,40 @@
-import { computed, ref, watch } from 'vue'
+import {
+  computed,
+  ref,
+  watch,
+  inject,
+  provide,
+  onScopeDispose,
+  type InjectionKey,
+  type Ref,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useSession } from '@/app/stores/session'
 import { adaptMenus } from '@/app/router/menu-adapter'
 import { splitNavigation, firstPage } from '@/app/router/navigation'
 
+const parentMenu: InjectionKey<Ref<string | undefined>> = Symbol('parentMenu')
+
+/** Detail views can highlight their authorized list after loading the resource. */
+export function useParentMenu(path: () => string | undefined) {
+  const parent = inject(parentMenu, undefined)
+  if (!parent) return
+  watch(
+    path,
+    (value) => {
+      parent.value = value
+    },
+    { immediate: true },
+  )
+  onScopeDispose(() => {
+    parent.value = undefined
+  })
+}
+
 export function useNavigation() {
+  const parent = ref<string>()
+  provide(parentMenu, parent)
   const route = useRoute()
   const router = useRouter()
   const session = useSession()
@@ -14,7 +43,9 @@ export function useNavigation() {
   const mobileOpen = ref(false)
   const collapsed = ref(false)
   const links = computed(() => adaptMenus(session.menus, locale.value).links)
-  const navigation = computed(() => splitNavigation(links.value, route.path, selectedRoot.value))
+  const navigation = computed(() =>
+    splitNavigation(links.value, parent.value || route.path, selectedRoot.value),
+  )
   const showSidebar = computed(
     () => route.meta.hideSidebar !== true && navigation.value.secondary.length > 0,
   )

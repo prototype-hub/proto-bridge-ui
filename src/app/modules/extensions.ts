@@ -23,7 +23,11 @@ export interface ProjectContentType {
   labelKey: string
   memberViewer: Component
   publicViewer: Component
-  importFile: {
+  versionEditor?: Component
+  projectPanel?: Component
+  createLabelKey?: string
+  editLabelKey?: string
+  importFile?: {
     accept: string
     hintKey: string
     selectKey?: string
@@ -31,6 +35,7 @@ export interface ProjectContentType {
     validate: (file: File) => boolean
   }
   supportsDownload?: boolean
+  downloadByDefault?: boolean
 }
 
 /** Trusted shell scope for optional tools; never passed into the prototype iframe. */
@@ -111,6 +116,12 @@ export interface ApplicationExtension extends Partial<MenuEntryRegistry> {
   publicShareTools?: Component[]
 }
 
+/** Optional content menus reuse the host project list and its permission checks. */
+export function projectMenuCode(type: string) {
+  const name = type.replace(/^ui_/, '')
+  return 'prototype-hub/' + name.charAt(0).toUpperCase() + name.slice(1)
+}
+
 export function mergeExtensions(modules: Record<string, { default: ApplicationExtension }>) {
   const registry: MenuEntryRegistry = {
     componentMap: {},
@@ -138,7 +149,13 @@ export function mergeExtensions(modules: Record<string, { default: ApplicationEx
     previewResourceTools.push(...(extension.previewResourceTools || []))
     previewTools.push(...(extension.previewTools || []))
     publicShareTools.push(...(extension.publicShareTools || []))
-    projectTypes.push(...(extension.projectTypes || []))
+    for (const type of extension.projectTypes || []) {
+      projectTypes.push(type)
+      const code = projectMenuCode(type.value)
+      const component = () => import('@/modules/protohub-manager-ui/views/project/index.vue')
+      registry.componentMap[code] = component
+      registry.menuPathMap['/' + code.toLowerCase()] = { code, component }
+    }
     for (const language of ['zh', 'en'] as const)
       Object.assign(locales[language], extension.locales?.[language])
   }

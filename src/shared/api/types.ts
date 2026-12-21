@@ -8,6 +8,8 @@ export interface ApiResponse<T> {
 }
 export interface RequestOptions extends Omit<AxiosRequestConfig, 'headers'> {
   headers?: Record<string, AxiosHeaderValue> | AxiosHeaders
+  /** Exclude background work from the global progress indicator. */
+  background?: boolean
   silent?: boolean
   hiddenError?: boolean
   requestKey?: string

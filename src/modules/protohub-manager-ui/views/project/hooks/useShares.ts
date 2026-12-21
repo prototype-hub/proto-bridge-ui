@@ -76,7 +76,8 @@ export function useShares(version: Ref<Version | undefined>, project: Ref<Projec
       description.value = ''
       password.value = ''
       expires.value = undefined
-      allowDownload.value = contentType(project.value?.projectType)?.supportsDownload === true
+      const type = contentType(project.value?.projectType)
+      allowDownload.value = type?.supportsDownload === true && type.downloadByDefault !== false
       void resource.load()
       if (version.value && projectAllows(project.value, 'manageShares')) {
         clock = setInterval(() => {
@@ -130,7 +131,8 @@ export function useShares(version: Ref<Version | undefined>, project: Ref<Projec
       description.value = ''
       password.value = ''
       saved()
-      allowDownload.value = contentType(project.value?.projectType)?.supportsDownload === true
+      const type = contentType(project.value?.projectType)
+      allowDownload.value = type?.supportsDownload === true && type.downloadByDefault !== false
       await resource.load()
       if (creationGeneration === generation) {
         shareCopy.remember(created, rawPassword)

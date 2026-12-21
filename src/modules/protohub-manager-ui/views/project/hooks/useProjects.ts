@@ -21,6 +21,7 @@ import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-acces
 export function useProjects(
   trash: Ref<boolean> = ref(false),
   canReload: () => boolean = () => true,
+  projectType: Ref<string | undefined> = ref(),
 ) {
   const restoredProject = ref<Project>()
   const permissions = usePermissions()
@@ -35,7 +36,9 @@ export function useProjects(
         ? projectsApi.deleted(query, options)
         : projectsApi.query(
             query.terms ? { ...query, archived: null } : { ...query, ...filters },
-            options,
+            projectType.value
+              ? { ...options, params: { projectType: projectType.value } }
+              : options,
           ))
       if (!actor.current(epoch)) throw new ApiError('Project access unavailable', 403)
       return result
@@ -105,7 +108,7 @@ export function useProjects(
     task.error.value = ''
     editId.value = project?.id || ''
     form.value = {
-      projectType: project ? project.projectType || 'prototype' : undefined,
+      projectType: project ? project.projectType || 'prototype' : projectType.value,
       name: project?.name || '',
       description: project?.description || '',
       cover: project?.cover || '',
@@ -218,10 +221,11 @@ export function useProjects(
   }
   // Changing the list or closing an editor invalidates its pending mutation callbacks.
   watch(
-    trash,
+    [trash, projectType],
     () => {
       generation++
-      restoredProject.value = undefined
+      restoredProject.value = savedProject.value = undefined
+      resetFilters()
       open.value = false
       task.error.value = ''
       list.resetScope()

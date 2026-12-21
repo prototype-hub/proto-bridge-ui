@@ -22,8 +22,8 @@ export const protoLocales = {
     projectTypePrototype: '原型项目',
     projectTypeChoose: '选择项目类型',
     projectTypeUnavailable: '此项目类型暂不可用，请检查服务端与前端模块装配',
-    allowDownload: '允许下载切图',
-    allowDownloadHint: '访客可导出此设计稿的图层和画板。关闭后仍可查看设计稿。',
+    allowDownload: '允许下载',
+    allowDownloadHint: '访客可以导出分享内容。关闭后仍可查看。',
     ...usabilityStudyLocales.zh,
     ...designTokenPackageLocales.zh,
     ...codeMappingLocales.zh,
@@ -670,6 +670,8 @@ export const protoLocales = {
       projectsScope: '实例项目容量',
       projectsCounting:
         '包含活动、归档和回收站中的项目；到期自动永久清理数据和文件成功后才释放额度。',
+      filesScope: '当前项目文件容量',
+      filesRetained: '暂时无法新增文件，已有文件仍可预览、编辑、分享和删除。',
       versionsScope: '当前项目版本容量',
       used: '已用 {used} / {limit}',
       remaining: '还可新增 {count} 个',
@@ -719,6 +721,8 @@ export const protoLocales = {
     revisionConflict: '此版本已产生新的修订，请关闭窗口并刷新版本列表，确认内容后重新上传。',
     shareRevisionHint:
       '默认固定修订；选择跟随最新后，每次打开使用当时的最新修订，同一次预览中的内容保持一致。',
+    files: '文件',
+    fileName: '文件名称',
     versionName: '版本名称',
     zip: 'Axure HTML ZIP',
     zipHint: '上传导出的 HTML ZIP，最大 500 MB。',
@@ -894,9 +898,9 @@ export const protoLocales = {
     projectTypeChoose: 'Select a project type',
     projectTypeUnavailable:
       'This project type is unavailable. Check the server and frontend modules.',
-    allowDownload: 'Allow asset exports',
+    allowDownload: 'Allow downloads',
     allowDownloadHint:
-      'Visitors can export layers and frames. Turning this off keeps viewing available.',
+      'Visitors can export shared content. Turning this off keeps viewing available.',
     ...usabilityStudyLocales.en,
     ...designTokenPackageLocales.en,
     ...codeMappingLocales.en,
@@ -1624,6 +1628,8 @@ export const protoLocales = {
       projectsScope: 'Instance project capacity',
       projectsCounting:
         'Includes active, archived and recycled projects. Quota is released only after automatic permanent cleanup of data and files succeeds.',
+      filesScope: 'File capacity in this project',
+      filesRetained: 'You can still preview, edit, share and delete existing files.',
       versionsScope: 'Version capacity in this project',
       used: 'Used {used} / {limit}',
       remaining: '{count} more available',
@@ -1679,6 +1685,8 @@ export const protoLocales = {
       'A newer revision was uploaded. Close this dialog and refresh the version list, then review it before uploading again.',
     shareRevisionHint:
       'Shares keep a fixed revision by default. Follow latest resolves a fresh snapshot each time the link is opened; one preview stays consistent.',
+    files: 'Files',
+    fileName: 'File name',
     versionName: 'Version name',
     zip: 'Axure HTML ZIP',
     zipHint: 'Upload exported HTML as ZIP, up to 500 MB.',
