@@ -173,7 +173,7 @@ export function useUpload(
     }
     if (!file.value) {
       task.error.value = t(
-        contentType(context.value.projectType)?.importFile.errorKey || 'proto.zipInvalid',
+        contentType(context.value.projectType)?.importFile?.errorKey || 'proto.zipInvalid',
       )
       return
     }

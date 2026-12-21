@@ -1,3 +1,4 @@
+import { projectMenuCode } from '@/app/modules/extensions'
 import type { LocationQuery, Router } from 'vue-router'
 import type { ServerMenu } from '@/shared/auth/types'
 import {
@@ -15,7 +16,19 @@ export function projectListLocation(
   router: Pick<Router, 'getRoutes'>,
   menus: ServerMenu[],
   query: LocationQuery = {},
+  projectType?: string,
 ) {
+  if (projectType && projectType !== 'prototype') {
+    const menu = router
+      .getRoutes()
+      .find(
+        (route) =>
+          !route.aliasOf &&
+          String(route.name).startsWith('menu:') &&
+          route.meta.menuComponentCode === projectMenuCode(projectType),
+      )
+    if (menu) return { path: menu.path, query: { ...query } }
+  }
   function projectMenuIds(nodes: ServerMenu[], parentPath = ''): string[] {
     return nodes.flatMap((menu) => {
       if (menu.granted === false || menu.options?.show === false) return []

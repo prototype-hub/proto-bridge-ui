@@ -23,6 +23,7 @@ const props = defineProps({
   form: { type: Object as PropType<ProjectInput>, required: true },
   busy: { type: Boolean, default: false },
   error: { type: String, default: '' },
+  fixedType: { type: String, default: undefined },
   editing: { type: Boolean, default: false },
 })
 const emit = defineEmits<{ close: []; save: [input: ProjectDraft] }>()
@@ -90,11 +91,20 @@ function close() {
   if (!props.busy && canClose()) emit('close')
 }
 function submit() {
-  if (!props.editing && !typeOptions.value.some((option) => option.value === localForm.projectType))
+  if (
+    !props.editing &&
+    (types.loading.value ||
+      types.error.value ||
+      !typeOptions.value.some(
+        (option) => option.value === (props.fixedType || localForm.projectType),
+      ))
+  )
     return
   emit('save', {
     ...localForm,
-    projectType: props.editing ? props.form.projectType || 'prototype' : localForm.projectType,
+    projectType: props.editing
+      ? props.form.projectType || 'prototype'
+      : props.fixedType || localForm.projectType,
     ...(coverFile.value ? { coverFile: coverFile.value } : {}),
     ...(coverRemoval.value ? { removeCover: true } : {}),
   })
@@ -127,6 +137,7 @@ watch(
         props.form,
       )
       if (props.editing) localForm.projectType ||= 'prototype'
+      else if (props.fixedType) localForm.projectType = props.fixedType
       baseline = JSON.stringify(localForm)
       if (!props.editing) void types.load()
     } else {
@@ -140,7 +151,7 @@ watch(
 <template>
   <form-modal
     :open="open"
-    :title="t('proto.projects')"
+    :title="fixedType ? typeLabel : t('proto.projects')"
     :width="520"
     :model="localForm"
     :busy="busy"
@@ -149,6 +160,7 @@ watch(
     @cancel="close"
     @submit="submit"
     ><a-form-item
+      v-if="!fixedType"
       name="projectType"
       :label="t('proto.projectType')"
       :rules="[{ required: true, message: t('common.required') }]"
@@ -167,6 +179,19 @@ watch(
           ><a-button size="small" @click="types.load">{{ t('common.retry') }}</a-button></template
         >
       </a-alert> </a-form-item
+    ><a-alert
+      v-if="
+        fixedType &&
+        !editing &&
+        !types.loading.value &&
+        (types.error.value || !typeOptions.some((option) => option.value === fixedType))
+      "
+      type="error"
+      :message="types.error.value || t('proto.projectTypeUnavailable')"
+    >
+      <template #action
+        ><a-button size="small" @click="types.load">{{ t('common.retry') }}</a-button></template
+      > </a-alert
     ><a-form-item
       name="name"
       :label="t('common.name')"

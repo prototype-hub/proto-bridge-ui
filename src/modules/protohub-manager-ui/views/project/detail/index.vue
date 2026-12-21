@@ -16,6 +16,7 @@ import {
   Alert as AAlert,
   Tooltip as ATooltip,
 } from 'ant-design-vue'
+import { useParentMenu } from '@/app/composables/useNavigation'
 import { useI18n } from 'vue-i18n'
 import {
   UploadOutlined,
@@ -42,7 +43,7 @@ import ShareDialog from '@/modules/protohub-manager-ui/views/project/components/
 import { projectListLocation } from '@/modules/protohub-manager-ui/utils/project-navigation'
 import { useSession } from '@/app/stores/session'
 import { usePermissions } from '@/shared/auth/provider'
-import { extensions } from '@/app/modules/extensions'
+import { contentType, extensions } from '@/app/modules/extensions'
 import { isPrototypeProjectType } from '@/app/modules/project-types'
 import type { Revision, Version } from '@/modules/protohub-manager-ui/types'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
@@ -137,6 +138,10 @@ const {
   preview,
   remove,
 } = useProjectDetail(() => !organizationProtected.value)
+function versionChanged() {
+  uploadOpen.value = false
+  void refresh()
+}
 const migration = useRevisionMigration(
   computed(() => resource.data.value.project),
   async () => {
@@ -161,13 +166,19 @@ async function closeMigration() {
     ) || listHeading.value
   trigger?.focus()
 }
+const provider = computed(() => contentType(resource.data.value.project?.projectType))
+const list = computed(() =>
+  projectListLocation(router, session.menus, route.query, resource.data.value.project?.projectType),
+)
+useParentMenu(() => (provider.value ? list.value.path : undefined))
 const prototypeProject = computed(() =>
   isPrototypeProjectType(resource.data.value.project?.projectType),
 )
 const canManageVersion = computed(
   () =>
     (projectAllows(resource.data.value.project, 'edit') &&
-      permissions.can([p.version.save, p.version.delete])) ||
+      (permissions.can(p.version.delete) ||
+        (!provider.value?.versionEditor && permissions.can(p.version.save)))) ||
     (projectAllows(resource.data.value.project, 'manageShares') && permissions.can(p.share.query)),
 )
 // Navigation must not retain an open management scope from the previous project.
@@ -181,7 +192,10 @@ watch(
   },
 )
 const columns = computed(() => [
-  { title: t('proto.versionName'), dataIndex: 'versionName' },
+  {
+    title: t(provider.value?.versionEditor ? 'proto.fileName' : 'proto.versionName'),
+    dataIndex: 'versionName',
+  },
   { title: t('common.createdAt'), dataIndex: 'createdAt', width: 190 },
   { title: t('common.actions'), key: 'actions', width: 294 },
 ])
@@ -262,7 +276,10 @@ watch(
 <template>
   <page-container
     class="project-detail-page"
-    :title="resource.data.value.project?.name || t('proto.versions')"
+    :title="
+      resource.data.value.project?.name ||
+      t(provider?.versionEditor ? 'proto.files' : 'proto.versions')
+    "
   >
     <div
       v-if="
@@ -305,7 +322,7 @@ watch(
       :capacity="usage.data.value?.versions"
       :loading="usage.loading.value"
       :error="usage.error.value"
-      kind="versions"
+      :kind="provider?.versionEditor ? 'files' : 'versions'"
       @retry="loadUsage"
     >
       <template #actions>
@@ -318,20 +335,27 @@ watch(
               usage.loading.value ||
               resource.loading.value ||
               !!usage.error.value ||
+              (!prototypeProject && !provider) ||
               usage.data.value?.versions.canCreate !== true
             "
             @click="upload()"
-            >{{ t('proto.upload') }}</permission-button
+            >{{ t(provider?.createLabelKey || 'proto.upload') }}</permission-button
           ></span
         >
       </template>
     </capacity-notice>
     <div v-if="resource.data.value.project" class="version-list-heading">
-      <h2 ref="listHeading" tabindex="-1">{{ t('proto.versions') }}</h2>
+      <h2 ref="listHeading" tabindex="-1">
+        {{ t(provider?.versionEditor ? 'proto.files' : 'proto.versions') }}
+      </h2>
       <div class="version-list-actions">
-        <a-button @click="router.push(projectListLocation(router, session.menus, route.query))">{{
-          t('common.back')
-        }}</a-button>
+        <component
+          :is="provider.projectPanel"
+          v-if="provider?.projectPanel && session.can(p.version.query)"
+          :key="resource.data.value.project.id"
+          :project="resource.data.value.project"
+        />
+        <a-button @click="router.push(list)">{{ t('common.back') }}</a-button>
         <project-organization-actions
           v-if="resource.data.value.project"
           class="project-detail-organization"
@@ -452,6 +476,15 @@ watch(
                 :disabled="record.migrationRequired"
                 @action="historyVersion = record"
               />
+              <permission-button
+                v-if="provider?.versionEditor && projectAllows(resource.data.value.project, 'edit')"
+                :permission="p.version.save"
+                type="link"
+                :disabled="record.migrationRequired"
+                @click="upload(record)"
+              >
+                {{ t(provider.editLabelKey || 'common.edit') }}
+              </permission-button>
               <template v-if="prototypeProject && resource.data.value.project">
                 <span
                   v-for="(tool, index) in extensions.versionTools"
@@ -484,11 +517,15 @@ watch(
                 </summary>
                 <a-space :size="4">
                   <action-button
-                    v-if="projectAllows(resource.data.value.project, 'edit')"
+                    v-if="
+                      !provider?.versionEditor && projectAllows(resource.data.value.project, 'edit')
+                    "
                     :label="t('proto.update')"
                     :icon="UploadOutlined"
                     :permission="p.version.save"
-                    :disabled="record.migrationRequired"
+                    :disabled="
+                      record.migrationRequired || (!prototypeProject && !provider?.importFile)
+                    "
                     @action="upload(record)"
                   />
                   <action-button
@@ -529,7 +566,17 @@ watch(
       v-if="prototypeProject && copyRevision"
       :project="resource.data.value.project"
       :revision="copyRevision"
-      @close="closeCopyInventory" /><upload-dialog
+      @close="closeCopyInventory" />
+    <component
+      :is="provider.versionEditor"
+      v-if="provider?.versionEditor && uploadOpen && resource.data.value.project"
+      :key="resource.data.value.project.id"
+      :project="resource.data.value.project"
+      :version="uploadContext.version"
+      @close="uploadOpen = false"
+      @changed="versionChanged" />
+    <upload-dialog
+      v-else-if="!provider?.versionEditor"
       :open="uploadOpen"
       :context="uploadContext"
       @close="uploadOpen = false"

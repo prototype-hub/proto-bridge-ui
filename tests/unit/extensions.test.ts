@@ -101,3 +101,28 @@ it('keeps resource workspaces optional and preserves their stable module order',
   expect(result.previewTools).toEqual([])
   expect(mergeExtensions({}).previewResourceTools).toEqual([])
 })
+
+it('maps installed project types to the common list without adding any to the base registry', () => {
+  const registry = mergeExtensions({
+    '/src/extensions/sample/index.ts': {
+      default: {
+        projectTypes: [
+          {
+            value: 'sample',
+            labelKey: 'sample.type',
+            memberViewer: {},
+            publicViewer: {},
+            importFile: {
+              accept: '.sample',
+              hintKey: 'sample.hint',
+              errorKey: 'sample.error',
+              validate: () => true,
+            },
+          },
+        ],
+      },
+    },
+  })
+  expect(registry.menuPathMap['/prototype-hub/sample']?.code).toBe('prototype-hub/Sample')
+  expect(registry.componentMap['prototype-hub/Sample']).toBeTypeOf('function')
+})

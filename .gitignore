@@ -30,3 +30,5 @@ docs/*
 
 # Private build-time design module; never publish its source or a gitlink.
 /src/extensions/prototype-design-manager-ui/
+
+/src/extensions/prototype-document-manager-ui/

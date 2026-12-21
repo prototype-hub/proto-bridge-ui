@@ -1,6 +1,7 @@
 <script setup lang="ts">
 defineOptions({ name: 'ProjectsView' })
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { extensions, projectMenuCode } from '@/app/modules/extensions'
 import { computed, nextTick, reactive, ref, toRef, watch } from 'vue'
 import type { Project } from '@/modules/protohub-manager-ui/types'
 import { Pagination as APagination, Card as ACard, Alert as AAlert } from 'ant-design-vue'
@@ -38,6 +39,23 @@ const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const session = useSession()
+const provider = computed(() =>
+  extensions.projectTypes.find(
+    (type) => projectMenuCode(type.value) === route.meta?.menuComponentCode,
+  ),
+)
+// Older installations without separate content menus keep their original all-types entry.
+const fixedType = computed(() => {
+  if (props.recycled) return undefined
+  if (provider.value) return provider.value.value
+  return extensions.projectTypes.some((type) =>
+    router
+      .getRoutes?.()
+      .some((entry) => entry.meta.menuComponentCode === projectMenuCode(type.value)),
+  )
+    ? 'prototype'
+    : undefined
+})
 const protectedProjects = reactive(new Set<string>())
 const organizationProtected = computed(() => protectedProjects.size > 0)
 const {
@@ -65,7 +83,7 @@ const {
   edit,
   save,
   remove,
-} = useProjects(toRef(props, 'recycled'), () => !organizationProtected.value)
+} = useProjects(toRef(props, 'recycled'), () => !organizationProtected.value, fixedType)
 const versionRecycle = computed(() =>
   restoredProject.value
     ? recycleListLocation(router, session.menus, restoredProject.value.id)
@@ -119,7 +137,11 @@ watch(
 <template>
   <component
     :is="embedded ? 'section' : PageContainer"
-    :title="embedded ? undefined : t(trash ? 'proto.projectRecycleBin' : 'proto.projects')"
+    :title="
+      embedded
+        ? undefined
+        : t(trash ? 'proto.projectRecycleBin' : provider?.labelKey || 'proto.projects')
+    "
   >
     <a-alert v-if="trash" type="info" show-icon :message="t('proto.projectRecycleHint')" />
     <a-alert
@@ -289,6 +311,7 @@ watch(
       :disabled="organizationProtected"
       @change="(current, size) => !organizationProtected && page(current, size)" />
     <project-dialog
+      :fixed-type="fixedType"
       :editing="!!editId || !!savedProject"
       :open="open"
       :form="form"

@@ -8,7 +8,7 @@ defineProps<{
   capacity?: Capacity
   loading: boolean
   error: string
-  kind: 'projects' | 'versions'
+  kind: 'projects' | 'versions' | 'files'
   compact?: boolean
 }>()
 const emit = defineEmits<{ retry: [] }>()

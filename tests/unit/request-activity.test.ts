@@ -16,6 +16,27 @@ it('counts overlapping requests and ends each activity only once', () => {
   second()
   expect(pendingRequests.value).toBe(0)
 })
+it('only counts foreground activity while a background request remains in flight', async () => {
+  const release = new Map<string, () => void>()
+  const client = createClient(
+    true,
+    axios.create({
+      adapter: async (config) => {
+        await new Promise<void>((resolve) => release.set(config.url!, resolve))
+        return { config, status: 200, statusText: 'OK', headers: {}, data: { result: true } }
+      },
+    }),
+  )
+  const polling = client.get('/poll', undefined, { background: true })
+  const foreground = client.get('/foreground', undefined, { silent: true })
+  const count = pendingRequests.value
+  release.get('/foreground')!()
+  await foreground
+  const remaining = pendingRequests.value
+  release.get('/poll')!()
+  await polling
+  expect([count, remaining, pendingRequests.value]).toEqual([1, 0, 0])
+})
 it('tracks anonymous binary and silent member requests through success, failure and cancellation', async () => {
   let release!: () => void
   const client = createClient(

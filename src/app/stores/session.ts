@@ -1,3 +1,5 @@
+import { installedProjectMenus } from '@/app/modules/project-types'
+import { projectsApi } from '@/modules/protohub-manager-ui/api/project'
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { token } from '@/shared/auth/token'
@@ -38,6 +40,11 @@ export const useSession = defineStore('session', () => {
   function registerRoutes(remove: () => void) {
     routeCleanups.add(remove)
   }
+  async function loadMenus() {
+    return installedProjectMenus(await sessionApi.menus(), () =>
+      projectsApi.types({ silent: true }),
+    )
+  }
   async function initialize(withMenus = true) {
     const epoch = generation
     if (!initialized.value) {
@@ -58,8 +65,7 @@ export const useSession = defineStore('session', () => {
       await sessionFlight
     }
     if (withMenus && !menusReady.value) {
-      menuFlight ||= sessionApi
-        .menus()
+      menuFlight ||= loadMenus()
         .then((result) => {
           if (epoch !== generation) throw new ApiError(t('common.sessionExpired'), 401)
           menus.value = result
@@ -105,7 +111,7 @@ export const useSession = defineStore('session', () => {
       if (epoch !== generation) throw new ApiError(t('common.sessionExpired'), 401)
       menusReady.value = false
       // Menu edits can change resource grants; publish both server snapshots together.
-      menuFlight = Promise.all([sessionApi.authorization(), sessionApi.menus()])
+      menuFlight = Promise.all([sessionApi.authorization(), loadMenus()])
         .then(([auth, result]) => {
           if (epoch !== generation) throw new ApiError(t('common.sessionExpired'), 401)
           resources = auth.permissions || []
