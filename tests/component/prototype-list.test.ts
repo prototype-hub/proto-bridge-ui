@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
+import { extensions, type ProjectContentType } from '@/app/modules/extensions'
+import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { projectTestPinia } from '../fixtures/project-session'
 import { usePrototypeList } from '@/modules/protohub-manager-ui/views/project/hooks/usePrototypeList'
@@ -355,4 +357,92 @@ it('isolates a late paged version response after changing parent project and res
   expect(state.resource.data.value.project?.id).toBe('p2')
   expect(state.resource.data.value.versions.map((version) => version.id)).toEqual(['v2'])
   expect(state.pagination.total).toBe(1)
+})
+
+it('scopes extension pages, creation and stale responses to the active folder and grant', async () => {
+  const folders = [
+    { id: 'a', name: 'A' },
+    { id: 'b', name: 'B', parentId: 'a' },
+  ]
+  const file = { id: 'file', projectId: 'p1' } as Version
+  const pending = deferred<{ folders: typeof folders; files: PageResult<Version> }>()
+  const query = vi
+    .fn<NonNullable<ProjectContentType['directory']>['query']>()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue({ folders, files: pageResult([file]) })
+  const type = {
+    value: 'library',
+    labelKey: 'library',
+    memberViewer: {},
+    publicViewer: {},
+    directory: { panel: {}, fileAction: {}, query },
+  }
+  extensions.projectTypes.push(type)
+  try {
+    const read = ref(true)
+    const write = ref(true)
+    vi.mocked(request.get).mockImplementation(async (url) => ({
+      success: true,
+      status: 200,
+      result: url.endsWith('_usage')
+        ? { versions: { canCreate: true } }
+        : { id: 'p1', projectType: type.value, ...ownerProjectAccess },
+    }))
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/projects/:id', component: { render: () => h('div') } }],
+    })
+    await router.push('/projects/p1?folder=a&focus=keep')
+    let state!: ReturnType<typeof useProjectDetail>
+    wrappers.push(
+      mount(
+        {
+          setup() {
+            state = useProjectDetail()
+            return () => h('div')
+          },
+        },
+        {
+          global: {
+            plugins: [router, projectTestPinia()],
+            provide: {
+              [permissionKey]: {
+                can: (key: string) =>
+                  key === p.version.query ? read.value : key !== p.version.save || write.value,
+              },
+            },
+          },
+        },
+      ),
+    )
+    await flushPromises()
+    expect(query.mock.calls[0].slice(0, 2)).toEqual(['p1', 'a'])
+    state.pagination.current = 3
+    state.search.value = 'old'
+    await state.openFolder('b')
+    await flushPromises()
+    expect(query.mock.calls[0][3].signal?.aborted).toBe(true)
+    expect(router.currentRoute.value.query).toEqual({ folder: 'b', focus: 'keep' })
+    expect(query.mock.calls[1][2]).toMatchObject({ pageIndex: 0, keyword: undefined })
+    pending.resolve({ folders: [], files: pageResult([]) })
+    await flushPromises()
+    expect(state.resource.data.value.versions).toEqual([file])
+    state.upload(undefined, true)
+    expect(state.uploadContext.value).toMatchObject({ folder: folders[1], importing: true })
+    expect(state.uploadOpen.value).toBe(true)
+    write.value = false
+    expect(state.uploadOpen.value).toBe(false)
+    await state.openFolder()
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ focus: 'keep' })
+    expect(query.mock.calls.at(-1)![1]).toBeUndefined()
+    read.value = false
+    expect(state.folders.value).toEqual([])
+    expect(state.resource.data.value.versions).toEqual([])
+    await flushPromises()
+    expect(query).toHaveBeenCalledTimes(3)
+    expect(request.post).not.toHaveBeenCalled()
+  } finally {
+    extensions.projectTypes.splice(extensions.projectTypes.indexOf(type), 1)
+  }
 })

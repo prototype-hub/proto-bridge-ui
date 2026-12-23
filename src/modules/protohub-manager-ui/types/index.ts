@@ -424,7 +424,15 @@ export interface WorkspaceContext {
   entryFile: string
   pages: PrototypePage[]
 }
+export interface ProjectFolder {
+  id: string
+  name: string
+  parentId?: string | null
+}
+
 export interface UploadContext {
+  folder?: ProjectFolder
+  importing?: boolean
   projectType?: string
   projectId: string
   version?: Version

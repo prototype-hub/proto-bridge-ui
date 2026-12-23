@@ -1,8 +1,12 @@
 import type { MenuEntryRegistry } from '@/shared/router/menu-entry'
+import type { PageResult, RequestOptions } from '@/shared/api/types'
 import type { Component } from 'vue'
 import type { ReviewGrant } from '@/modules/protohub-manager-ui/api/review'
 import type {
   Project,
+  ProjectFolder,
+  PrototypeListQuery,
+  Version,
   PublicShare,
   Revision,
   ReviewContext,
@@ -25,6 +29,16 @@ export interface ProjectContentType {
   publicViewer: Component
   versionEditor?: Component
   projectPanel?: Component
+  directory?: {
+    panel: Component
+    fileAction: Component
+    query: (
+      projectId: string,
+      folderId: string | undefined,
+      query: PrototypeListQuery,
+      options: RequestOptions,
+    ) => Promise<{ folders: ProjectFolder[]; files: PageResult<Version> }>
+  }
   createLabelKey?: string
   editLabelKey?: string
   importFile?: {
