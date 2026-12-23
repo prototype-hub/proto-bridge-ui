@@ -87,6 +87,12 @@
 
 取消打包会终止本地 Worker，取消 HTTP 不能保证服务端尚未提交。网络中断/响应丢失不自动重试 POST；保留当前包与输入，手动重试沿用同一幂等键。重新选择文件、修改输入或关闭后重开代表新的创建意图；若不确定前次结果，可先刷新版本列表核对。当前验证范围为本机 macOS 的 Chrome 与合成 HTML 资源；Safari、Firefox、Windows 及真实 Axure 导出包尚未验证。目录选择兼容不等同所有 Axure 导出兼容，权限、运行态 sandbox 和现有 ZIP 回退始终保留。
 
+## 按项目类型授权
+
+原型使用原有的 `prototype-hub-{project,version,share}` 资源，UI 设计使用 `prototype-hub-design-{project,version,share}`，在线文档和表格使用 `prototype-hub-document-{project,version,share}`。三类业务共用部署额度，角色动作和项目成员身份须同时满足。未标记类型的历史项目按原型处理。
+
+管理员可在角色权限中勾选“查看”单独授予只读访问。原型项目的查看版本和查看分享另有独立选项。升级后请为需要使用 UI 设计或在线文档的角色重新勾选对应菜单和动作，原型授权不会自动授予扩展权限。搜索、统计和回收站只展示账号有权查看的业务数据。回收站中的原型操作按钮只授予原型权限，其他业务的恢复操作依赖对应项目或版本的 `query` 和 `save`。版本回收站使用响应行的 `projectType` 判断恢复权限。
+
 ## 原型用量与创建请求
 
 默认同一部署数据库最多保有 5 个项目，每项目最多 5 个逻辑版本。前端读取服务端真实用量，不用当前列表长度推算；筛选、操作者和浏览器会话不改变统计范围。下面路径由管理客户端自动加 `/api`，响应列为统一响应体的 `result`：
@@ -104,12 +110,12 @@
 
 既有部署可继续使用同一个回收站菜单：`code`、`componentCode` 均为 `prototype-hub/Recycle`，默认 `url=/prototype-hub/recycle-bin`（支持管理员自定义 URL）。菜单基础 `permissions=[]`，避免两种查询动作按 AND 校验阻断只有一种查询权限的角色；通过以下按钮分别绑定真实资源权限：
 
-| 按钮标识         | 名称           | 资源与动作                                                  |
-| ---------------- | -------------- | ----------------------------------------------------------- |
-| `queryProjects`  | 查询项目回收站 | `prototype-hub-project:query`                               |
-| `queryVersions`  | 查询版本回收站 | `prototype-hub-version:query`                               |
-| `restore`        | 恢复项目       | `prototype-hub-project:query`、`prototype-hub-project:save` |
-| `restoreVersion` | 恢复版本       | `prototype-hub-version:query`、`prototype-hub-version:save` |
+| 按钮标识         | 名称               | 资源与动作                                                  |
+| ---------------- | ------------------ | ----------------------------------------------------------- |
+| `queryProjects`  | 查询原型项目回收站 | `prototype-hub-project:query`                               |
+| `queryVersions`  | 查询原型版本回收站 | `prototype-hub-version:query`                               |
+| `restore`        | 恢复原型项目       | `prototype-hub-project:query`、`prototype-hub-project:save` |
+| `restoreVersion` | 恢复原型版本       | `prototype-hub-version:query`、`prototype-hub-version:save` |
 
 前端按真实资源动作控制标签和恢复操作，不把按钮标识当作额外授权。只有版本查询权限时默认打开版本标签；两项查询权限都没有时显示无权限且不请求项目、版本列表。启动初始化不会强行覆盖已有菜单或给已有角色自动授权；管理员需要核对菜单字段、显式分配菜单及所需按钮权限。完整字段示例见后端仓库的 `doc/public/DATA.md`。
 

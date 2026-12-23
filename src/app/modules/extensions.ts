@@ -132,7 +132,7 @@ export interface ApplicationExtension extends Partial<MenuEntryRegistry> {
 
 /** Optional content menus reuse the host project list and its permission checks. */
 export function projectMenuCode(type: string) {
-  const name = type.replace(/^ui_/, '')
+  const name = type === 'ui_design' ? 'design' : type
   return 'prototype-hub/' + name.charAt(0).toUpperCase() + name.slice(1)
 }
 

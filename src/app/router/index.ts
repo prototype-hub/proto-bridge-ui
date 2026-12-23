@@ -98,7 +98,9 @@ router.beforeEach(async (to) => {
       if (to.path === '/')
         return defaultPage(adaptMenus(session.menus, i18n.global.locale.value).links)
     }
-    if (typeof to.meta.permission === 'string' && !session.can(to.meta.permission)) return '/403'
+    const permission = to.meta.permission
+    if ((typeof permission === 'string' || Array.isArray(permission)) && !session.can(permission))
+      return '/403'
     return true
   } catch {
     return { path: '/login', query: { redirect: to.fullPath } }

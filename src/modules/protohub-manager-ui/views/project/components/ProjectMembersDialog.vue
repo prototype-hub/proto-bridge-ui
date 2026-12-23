@@ -15,7 +15,7 @@ import { useI18n } from 'vue-i18n'
 import type { Project, ProjectMember } from '@/modules/protohub-manager-ui/types'
 import { useProjectMembers } from '@/modules/protohub-manager-ui/views/project/hooks/useProjectMembers'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import { usePermissions } from '@/shared/auth/provider'
 import DataTable from '@/shared/components/DataTable.vue'
 import LoadState from '@/shared/components/LoadState.vue'
@@ -25,8 +25,9 @@ const props = defineProps<{ open: boolean; project?: Project }>()
 const emit = defineEmits<{ close: []; changed: [] }>()
 const { t } = useI18n()
 const permissions = usePermissions()
+const p = computed(() => projectPermissions(props.project?.projectType))
 const editable = computed(
-  () => projectAllows(props.project, 'manageMembers') && permissions.can(p.project.save),
+  () => projectAllows(props.project, 'manageMembers') && permissions.can(p.value.project.save),
 )
 const state = useProjectMembers(
   toRef(props, 'project'),

@@ -6,7 +6,7 @@ import { useResource } from '@/shared/composables/useResource'
 import { t } from '@/shared/i18n'
 import { singleSearchTerm } from '../utils/search'
 import { prototypeSearchApi } from '../api/search'
-import { protoPermissions } from '../routes/permissions'
+import { projectPermissionKeys } from '@/app/modules/project-types'
 import type { PrototypeSearchPage, SearchScope, SearchType } from '../types/search'
 
 /** One submitted keyword owns its server page; scope/identity changes discard prior results. */
@@ -20,7 +20,7 @@ export function usePrototypeSearch(scope: Readonly<Ref<SearchScope | null>>) {
   const type = ref<SearchType>('COPY'),
     pageIndex = ref(0),
     pageSize = ref(20)
-  const canQuery = computed(() => session.can(protoPermissions.version.query))
+  const canQuery = computed(() => session.can(projectPermissionKeys('version')))
   const resource = useResource<PrototypeSearchPage | undefined>(async (signal) => {
     resource.data.value = undefined
     if (!canQuery.value || scope.value === null || !hasSubmitted.value) return undefined

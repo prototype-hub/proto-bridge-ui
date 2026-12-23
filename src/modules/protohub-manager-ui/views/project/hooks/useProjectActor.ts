@@ -3,7 +3,6 @@ import { useSession } from '@/app/stores/session'
 import { usePermissions } from '@/shared/auth/provider'
 import { token } from '@/shared/auth/token'
 import { ApiError } from '@/shared/api/errors'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
 
 /** Project preferences and drafts cannot outlive the exact signed-in credential. */
 export function useProjectActor(clear: () => void) {
@@ -34,8 +33,9 @@ export function useProjectActor(clear: () => void) {
     }
     return !denied.value
   }
-  function requirePermission(permission: string) {
-    if (!current() || !permissions.can(permission)) {
+  function requirePermission(permission: string | string[]) {
+    const keys = Array.isArray(permission) ? permission : [permission]
+    if (!current() || !keys.some((key) => permissions.can(key))) {
       invalidate()
       throw new ApiError('Project access unavailable', 403)
     }
@@ -58,7 +58,7 @@ export function useProjectActor(clear: () => void) {
     { flush: 'sync' },
   )
   watch(
-    () => [session.user?.status, permissions.can(p.project.query), permissions.can(p.project.save)],
+    () => session.user?.status,
     () => {
       generation++
       clear()

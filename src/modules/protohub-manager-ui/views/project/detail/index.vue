@@ -32,7 +32,7 @@ import {
 import ActionButton from '@/shared/components/ActionButton.vue'
 import { useProjectDetail } from '@/modules/protohub-manager-ui/views/project/hooks/useProjectDetail'
 import { useRevisionMigration } from '../hooks/useRevisionMigration'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import PageContainer from '@/shared/components/PageContainer.vue'
 import LoadState from '@/shared/components/LoadState.vue'
 import DataTable from '@/shared/components/DataTable.vue'
@@ -182,13 +182,14 @@ async function closeMigration() {
     ) || listHeading.value
   trigger?.focus()
 }
+const p = computed(() => projectPermissions(resource.data.value.project?.projectType))
 const provider = computed(() => contentType(resource.data.value.project?.projectType))
 const list = computed(() => {
   const query = { ...route.query }
   delete query.folder
   return projectListLocation(router, session.menus, query, resource.data.value.project?.projectType)
 })
-const browsing = computed(() => !!provider.value?.directory && session.can(p.version.query))
+const browsing = computed(() => !!provider.value?.directory && session.can(p.value.version.query))
 const folderCount = computed(
   () => folders.value.filter((item) => (item.parentId || undefined) === folderId.value).length,
 )
@@ -220,9 +221,10 @@ const prototypeProject = computed(() =>
 const canManageVersion = computed(
   () =>
     (projectAllows(resource.data.value.project, 'edit') &&
-      (permissions.can(p.version.delete) ||
-        (!provider.value?.versionEditor && permissions.can(p.version.save)))) ||
-    (projectAllows(resource.data.value.project, 'manageShares') && permissions.can(p.share.query)),
+      (permissions.can(p.value.version.delete) ||
+        (!provider.value?.versionEditor && permissions.can(p.value.version.save)))) ||
+    (projectAllows(resource.data.value.project, 'manageShares') &&
+      permissions.can(p.value.share.query)),
 )
 // Navigation must not retain an open management scope from the previous project.
 watch(

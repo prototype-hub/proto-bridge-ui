@@ -3,7 +3,7 @@ import { message } from 'ant-design-vue'
 import { versionsApi } from '@/modules/protohub-manager-ui/api'
 import type { Project, RevisionMigration, Version } from '@/modules/protohub-manager-ui/types'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import { usePermissions } from '@/shared/auth/provider'
 import { t } from '@/shared/i18n'
 import { useProjectActor } from './useProjectActor'
@@ -14,6 +14,7 @@ export function useRevisionMigration(
   refresh: () => Promise<void>,
 ) {
   const permissions = usePermissions()
+  const p = computed(() => projectPermissions(project.value?.projectType))
   const target = shallowRef<Version>()
   const report = shallowRef<RevisionMigration>()
   const confirmed = ref(false)
@@ -42,9 +43,9 @@ export function useRevisionMigration(
       !actor.denied.value &&
       project.value?.role === 'admin' &&
       projectAllows(project.value, 'edit') &&
-      permissions.can(p.project.query) &&
-      permissions.can(p.version.query) &&
-      permissions.can(p.version.save),
+      permissions.can(p.value.project.query) &&
+      permissions.can(p.value.version.query) &&
+      permissions.can(p.value.version.save),
   )
   const busy = computed(() => !!phase.value)
   const canApply = computed(

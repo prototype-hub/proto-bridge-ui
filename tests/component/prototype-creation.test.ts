@@ -19,6 +19,7 @@ vi.mock('@/shared/api/client', () => ({
 }))
 vi.mock('@/shared/api/public-client', () => ({ publicRequest: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('@/app/modules/extensions', () => ({
+  extensions: { projectTypes: [{ value: 'ui_design' }] },
   contentType: (value?: string) =>
     value === 'ui_design'
       ? {
@@ -40,20 +41,20 @@ function creationKey(index: number) {
   expect(headers?.['Idempotency-Key']).toEqual(expect.any(String))
   return headers!['Idempotency-Key']
 }
-async function renderProjects() {
+async function renderProjects(can: (key: string) => boolean = () => true, type?: string) {
   let state!: ReturnType<typeof useProjects>
   mounted.push(
     mount(
       defineComponent({
         setup() {
-          state = useProjects()
+          state = useProjects(undefined, undefined, ref(type))
           return () => h('div')
         },
       }),
       {
         global: {
           plugins: [projectTestPinia()],
-          provide: { [permissionKey]: { can: () => true } },
+          provide: { [permissionKey]: { can } },
         },
       },
     ),
@@ -108,6 +109,31 @@ afterEach(() => {
   mounted.splice(0).forEach((wrapper) => wrapper.unmount())
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+it('keeps readable design rows after losing writes and ignores other project grants', async () => {
+  const grants = ref(
+    new Set(['prototype-hub-design-project:query', 'prototype-hub-design-project:save']),
+  )
+  const project = { id: 'design', projectType: 'ui_design', ...ownerProjectAccess } as Project
+  vi.mocked(projectsApi.query).mockResolvedValue({
+    data: [project],
+    total: 1,
+    pageIndex: 0,
+    pageSize: 20,
+  })
+  const state = await renderProjects((key) => grants.value.has(key), 'ui_design')
+  state.edit(project)
+  expect(state.open.value).toBe(true)
+  grants.value.add('prototype-hub-project:query')
+  expect(state.open.value).toBe(true)
+  grants.value.delete('prototype-hub-design-project:save')
+  expect(state.open.value).toBe(false)
+  expect(state.resource.data.value).toEqual([project])
+  expect(projectsApi.query).toHaveBeenCalledOnce()
+  grants.value.delete('prototype-hub-design-project:query')
+  expect(state.resource.data.value).toEqual([])
+  expect(state.usage.data.value).toBeUndefined()
 })
 
 it('reuses a project creation key after a network failure, renews it for changed metadata or a new dialog', async () => {

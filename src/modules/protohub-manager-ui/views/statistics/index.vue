@@ -17,8 +17,8 @@ import { ApiError } from '@/shared/api/errors'
 import { useResource } from '@/shared/composables/useResource'
 import PageContainer from '@/shared/components/PageContainer.vue'
 import { statisticsApi } from '../../api'
-import { protoPermissions as p } from '../../routes/permissions'
-import { projectListLocation } from '../../utils/project-navigation'
+import { projectPermissionKeys } from '@/app/modules/project-types'
+import { firstProjectListPath } from '../../utils/project-navigation'
 import type { PrototypeStatistics } from '../../types'
 import VisitTrend from './components/VisitTrend.vue'
 
@@ -40,9 +40,9 @@ const resource = useResource<PrototypeStatistics | undefined>(async (signal) => 
   }
 }, undefined)
 const data = resource.data
-const projectsLocation = computed(() => projectListLocation(router, session.menus))
-const canQuery = computed(() => session.can(p.project.query))
-const canVersions = computed(() => session.can(p.version.query))
+const projectsLocation = computed(() => firstProjectListPath(router, session.can))
+const canQuery = computed(() => session.can(projectPermissionKeys('project')))
+const canVersions = computed(() => session.can(projectPermissionKeys('version')))
 const numberLabel = (value: number) => new Intl.NumberFormat(locale.value).format(value)
 const dateLabel = (date: string) =>
   new Intl.DateTimeFormat(locale.value, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
@@ -113,9 +113,12 @@ watch(
         </p>
       </div>
       <div class="statistics-actions">
-        <router-link :to="projectsLocation" class="statistics-project-link">{{
-          t('proto.statisticsBrowseProjects')
-        }}</router-link>
+        <router-link
+          v-if="projectsLocation"
+          :to="projectsLocation"
+          class="statistics-project-link"
+          >{{ t('proto.statisticsBrowseProjects') }}</router-link
+        >
         <help-tooltip :label="t('proto.feedbackHelp')">{{
           t('proto.statisticsScope')
         }}</help-tooltip>
@@ -153,7 +156,7 @@ watch(
       :sub-title="resource.error.value"
       ><template #extra
         ><a-button @click="resource.load">{{ t('common.retry') }}</a-button
-        ><router-link :to="projectsLocation">{{
+        ><router-link v-if="projectsLocation" :to="projectsLocation">{{
           t('proto.statisticsBrowseProjects')
         }}</router-link></template
       ></a-result
@@ -180,7 +183,9 @@ watch(
       <section v-if="data.projectCount === 0" class="panel statistics-empty">
         <h2>{{ t('proto.statisticsNoProjects') }}</h2>
         <p>{{ t('proto.statisticsNoProjectsHint') }}</p>
-        <router-link :to="projectsLocation">{{ t('proto.statisticsBrowseProjects') }}</router-link>
+        <router-link v-if="projectsLocation" :to="projectsLocation">{{
+          t('proto.statisticsBrowseProjects')
+        }}</router-link>
       </section>
       <div v-else class="statistics-analysis">
         <section class="panel statistics-trend" aria-labelledby="statistics-trend-title">

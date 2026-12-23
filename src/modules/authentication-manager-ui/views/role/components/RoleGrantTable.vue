@@ -2,6 +2,7 @@
 import { computed, type PropType } from 'vue'
 import {
   Table as ATable,
+  Grid,
   Checkbox as ACheckbox,
   RadioGroup as ARadioGroup,
   Radio as ARadio,
@@ -14,6 +15,8 @@ import {
   flatGrants,
   protectedButton,
   supportsData,
+  supportsViewGrant,
+  setViewGrant,
   setMenuGrant,
   setAllGrants,
   setDataGrant,
@@ -32,7 +35,9 @@ const all = computed(
 const partial = computed(
   () => !all.value && rows.value.some(({ menu }) => menu.granted || menu.indeterminate),
 )
-const hasData = computed(() => rows.value.some(({ menu }) => menu.accessSupport !== undefined))
+const hasData = computed(() => rows.value.some(({ menu }) => supportsData(menu)))
+const screens = Grid.useBreakpoint()
+const compact = computed(() => screens.value.xs === true)
 const dataOptions = computed(() => [
   ...new Map(
     rows.value
@@ -43,11 +48,17 @@ const dataOptions = computed(() => [
       ]),
   ).values(),
 ])
-const columns = computed(() => [
-  { title: t('identity.menuPermission'), key: 'menu', width: 300 },
-  { title: t('identity.operationPermission'), key: 'buttons', width: 380 },
-  ...(hasData.value ? [{ title: t('identity.dataPermission'), key: 'data', width: 380 }] : []),
-])
+const columns = computed(() =>
+  compact.value
+    ? [{ title: t('identity.menuPermission'), key: 'all' }]
+    : [
+        { title: t('identity.menuPermission'), key: 'menu', width: 300 },
+        { title: t('identity.operationPermission'), key: 'buttons', width: 380 },
+        ...(hasData.value
+          ? [{ title: t('identity.dataPermission'), key: 'data', width: 380 }]
+          : []),
+      ],
+)
 function dataChange(menu: GrantMenu, value: unknown) {
   setDataGrant(menu, String(value))
 }
@@ -58,7 +69,7 @@ function bulkData(value: unknown) {
 }
 </script>
 <template>
-  <div class="stack">
+  <div class="stack role-grants">
     <a-space wrap
       ><a-checkbox
         :checked="all"
@@ -73,14 +84,16 @@ function bulkData(value: unknown) {
         @change="bulkData"
     /></a-space>
     <a-table
+      :key="compact ? 'compact' : 'wide'"
       :columns="columns"
+      :table-layout="compact ? 'fixed' : undefined"
       :data-source="rows"
       :pagination="false"
       row-key="id"
-      :scroll="{ x: hasData ? 1100 : 680, y: '55vh' }"
+      :scroll="{ x: compact ? '100%' : hasData ? 1100 : 680, y: '55vh' }"
       ><template #bodyCell="{ column, record }">
         <a-checkbox
-          v-if="column.key === 'menu'"
+          v-if="compact || column.key === 'menu'"
           :checked="!!record.menu.granted"
           :indeterminate="!!record.menu.indeterminate"
           :disabled="record.menu.code === 'account-center'"
@@ -88,17 +101,31 @@ function bulkData(value: unknown) {
           @change="setMenuGrant(menus, record.menu, $event.target.checked)"
           >{{ menuDisplayName(record.menu, locale) }}</a-checkbox
         >
-        <a-space v-else-if="column.key === 'buttons'" wrap
+        <a-space
+          v-if="(compact || column.key === 'buttons') && record.menu.buttons?.length"
+          wrap
+          class="grant-actions"
+          role="group"
+          :aria-label="menuDisplayName(record.menu, locale)"
+          ><a-checkbox
+            v-if="supportsViewGrant(record.menu)"
+            :checked="!!record.menu.granted || !!record.menu.indeterminate"
+            @change="setViewGrant(menus, record.menu, $event.target.checked)"
+            >{{ t('identity.viewMenu') }}</a-checkbox
           ><a-checkbox
             v-for="button in record.menu.buttons"
             :key="button.id"
             v-model:checked="button.granted"
             :disabled="protectedButton(record.menu, button)"
             @change="updateGrantStates(menus)"
-            >{{ button.i18nName || button.name }}</a-checkbox
+            >{{
+              button.i18nMessages?.[locale === 'zh' ? 'zh_CN' : 'en_US'] ||
+              button.i18nName ||
+              button.name
+            }}</a-checkbox
           ></a-space
         >
-        <template v-else-if="column.key === 'data'"
+        <template v-if="column.key === 'data' || (compact && supportsData(record.menu))"
           ><a-radio-group
             v-if="supportsData(record.menu)"
             :value="
@@ -120,3 +147,22 @@ function bulkData(value: unknown) {
     >
   </div>
 </template>
+<style scoped>
+.role-grants {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 575px) {
+  .grant-actions {
+    display: flex;
+    width: 100%;
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    margin-top: var(--space-2);
+    padding-inline-start: var(--space-3);
+  }
+  .grant-actions :deep(.ant-checkbox-wrapper) {
+    min-height: 40px;
+    align-items: center;
+  }
+}
+</style>

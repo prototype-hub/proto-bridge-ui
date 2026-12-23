@@ -25,6 +25,7 @@ import {
   normalizeGrants,
   setAllGrants,
   setMenuGrant,
+  setViewGrant,
   setDataGrant,
   updateGrantStates,
   serializeRoleGrants,
@@ -396,6 +397,30 @@ it('filters direct organization candidates and members inherited from positions'
       ],
     }).map((row) => row.id),
   ).toEqual(['direct', 'inherited'])
+})
+it('persists read-only project grants independently when write actions are cleared', () => {
+  const menus = normalizeGrants(
+    ['project', 'example-project'].map((id) => ({
+      id,
+      code: id,
+      name: id,
+      granted: id === 'example-project',
+      permissions: [{ permission: 'prototype-hub-' + id, actions: ['query'] }],
+      buttons: [{ id: 'add', name: 'Add', granted: false }],
+    })),
+  )
+  expect(serializeRoleGrants(menus).map((row) => row.id)).toEqual(['example-project'])
+  setMenuGrant(menus, menus[1]!, true)
+  menus[1]!.buttons![0]!.granted = false
+  expect(serializeRoleGrants(menus)).toMatchObject([
+    { id: 'example-project', granted: true, buttons: [{ granted: false }] },
+  ])
+  setViewGrant(menus, menus[1]!, false)
+  expect(serializeRoleGrants(menus)).toHaveLength(0)
+  setViewGrant(menus, menus[0]!, true)
+  expect(serializeRoleGrants(menus)).toMatchObject([
+    { id: 'project', granted: true, buttons: [{ granted: false }] },
+  ])
 })
 it('keeps mandatory personal-center access through bulk deselection and cascades descendants', () => {
   const menus = normalizeGrants([

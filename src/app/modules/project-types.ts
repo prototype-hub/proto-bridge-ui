@@ -1,5 +1,20 @@
 import type { ServerMenu } from '@/shared/auth/types'
+import {
+  projectPermissions,
+  protoPermissions,
+} from '@/modules/protohub-manager-ui/routes/permissions'
 import { extensions, projectMenuCode } from './extensions'
+
+/** Mixed lists and routes without a resolved project may start with any installed type. */
+export function projectPermissionKeys(
+  resource: 'project' | 'version',
+  action: 'query' | 'save' = 'query',
+) {
+  return [
+    protoPermissions[resource][action],
+    ...extensions.projectTypes.map(({ value }) => projectPermissions(value)[resource][action]),
+  ]
+}
 
 export interface InstalledProjectType {
   value: string

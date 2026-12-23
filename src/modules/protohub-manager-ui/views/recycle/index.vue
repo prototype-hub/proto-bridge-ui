@@ -11,7 +11,8 @@ import {
 import { UndoOutlined } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { usePermissions } from '@/shared/auth/provider'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissionKeys } from '@/app/modules/project-types'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import { useVersionRecycle } from './hooks/useVersionRecycle'
 import ProjectsView from '@/modules/protohub-manager-ui/views/project/index.vue'
 import PrototypeListToolbar from '@/modules/protohub-manager-ui/views/project/components/PrototypeListToolbar.vue'
@@ -25,8 +26,12 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const permissions = usePermissions()
-const canProjects = computed(() => permissions.can(p.project.query))
-const canVersions = computed(() => permissions.can(p.version.query))
+const canProjects = computed(() =>
+  projectPermissionKeys('project').some((key) => permissions.can(key)),
+)
+const canVersions = computed(() =>
+  projectPermissionKeys('version').some((key) => permissions.can(key)),
+)
 const activeTab = computed(() =>
   route.query.tab === 'versions' && canVersions.value
     ? 'versions'
@@ -124,7 +129,7 @@ const columns = computed(() => [
                   v-if="column.key === 'actions'"
                   :label="t('proto.restore')"
                   :icon="UndoOutlined"
-                  :permission="p.version.save"
+                  :permission="projectPermissions(record.projectType).version.save"
                   :disabled="versions.task.busy.value"
                   :confirm="t('proto.versionRestoreConfirm')"
                   @action="versions.restore(record)"

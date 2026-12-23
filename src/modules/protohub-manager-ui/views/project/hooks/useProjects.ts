@@ -16,7 +16,8 @@ import type {
 import { useProjectActor } from './useProjectActor'
 import { usePrototypeList } from './usePrototypeList'
 import { usePermissions } from '@/shared/auth/provider'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissionKeys } from '@/app/modules/project-types'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
 export function useProjects(
   trash: Ref<boolean> = ref(false),
@@ -25,13 +26,17 @@ export function useProjects(
 ) {
   const restoredProject = ref<Project>()
   const permissions = usePermissions()
+  const queryKeys = () =>
+    projectType.value
+      ? [projectPermissions(projectType.value).project.query]
+      : projectPermissionKeys('project')
   let generation = 0
   const filters = reactive<
     Pick<ProjectListQuery, 'archived' | 'groupName' | 'tag' | 'favoriteOnly'>
   >({ archived: false, groupName: undefined, tag: undefined, favoriteOnly: false })
   const list = usePrototypeList<Project>(
     async (query, options) => {
-      const epoch = actor.requirePermission(p.project.query)
+      const epoch = actor.requirePermission(queryKeys())
       const result = await (trash.value
         ? projectsApi.deleted(query, options)
         : projectsApi.query(
@@ -40,7 +45,15 @@ export function useProjects(
               ? { ...options, params: { projectType: projectType.value } }
               : options,
           ))
-      if (!actor.current(epoch)) throw new ApiError('Project access unavailable', 403)
+      if (
+        !actor.current(epoch) ||
+        result.data.some(
+          (row) =>
+            !permissions.can(projectPermissions(row.projectType).project.query) ||
+            (projectType.value && (row.projectType || 'prototype') !== projectType.value),
+        )
+      )
+        throw new ApiError(t('proto.projectUnavailable'), 403)
       return result
     },
     () => {
@@ -53,7 +66,7 @@ export function useProjects(
   )
   const { resource } = list
   const usage = useResource<ProjectUsage | undefined>(async (signal) => {
-    const epoch = actor.requirePermission(p.project.query)
+    const epoch = actor.requirePermission(queryKeys())
     const result = await projectsApi.usage({ signal, silent: true })
     if (!actor.current(epoch)) throw new ApiError('Project access unavailable', 403)
     return result
@@ -102,7 +115,12 @@ export function useProjects(
   function edit(project?: Project) {
     if (resource.loading.value || trash.value || !actor.current()) return
     generation++
-    if (project && !projectAllows(project, 'edit')) return
+    if (
+      project &&
+      (!projectAllows(project, 'edit') ||
+        !permissions.can(projectPermissions(project.projectType).project.save))
+    )
+      return
     intent.reset()
     savedProject.value = undefined
     task.error.value = ''
@@ -117,19 +135,23 @@ export function useProjects(
   }
   async function save(draft: ProjectDraft = form.value) {
     if (resource.loading.value || !actor.current()) return
+    const existing = editId.value
+      ? resource.data.value.find((project) => project.id === editId.value)
+      : savedProject.value
+    const type = existing
+      ? existing.projectType || 'prototype'
+      : projectType.value || draft.projectType
     if (
-      editId.value &&
-      !projectAllows(
-        resource.data.value.find((project) => project.id === editId.value),
-        'edit',
-      )
+      (editId.value && !projectAllows(existing, 'edit')) ||
+      (draft.projectType && draft.projectType !== type) ||
+      !permissions.can(projectPermissions(type).project.save)
     )
       return
     const submitted = generation
     await task.run(async () => {
       try {
         const input: ProjectInput = {
-          ...(draft.projectType ? { projectType: draft.projectType } : {}),
+          ...(draft.projectType || projectType.value ? { projectType: type } : {}),
           name: draft.name.trim(),
           description: draft.description?.trim(),
         }
@@ -176,7 +198,7 @@ export function useProjects(
     if (
       resource.loading.value ||
       !trash.value ||
-      !permissions.can(p.project.save) ||
+      !permissions.can(projectPermissions(project.projectType).project.save) ||
       !projectAllows(project, 'deleteProject')
     )
       return
@@ -196,12 +218,11 @@ export function useProjects(
     })
   }
   async function remove(id: string) {
+    const project = resource.data.value.find((row) => row.id === id)
     if (
       resource.loading.value ||
-      !projectAllows(
-        resource.data.value.find((project) => project.id === id),
-        'deleteProject',
-      )
+      !permissions.can(projectPermissions(project?.projectType).project.delete) ||
+      !projectAllows(project, 'deleteProject')
     )
       return
     const submitted = generation
@@ -219,17 +240,38 @@ export function useProjects(
       await refresh()
     })
   }
-  // Changing the list or closing an editor invalidates its pending mutation callbacks.
+  // Losing write access closes the affected draft without discarding readable rows.
   watch(
-    [trash, projectType],
+    () =>
+      projectPermissionKeys('project', 'save')
+        .filter((key) => permissions.can(key))
+        .join(','),
     () => {
+      if (!open.value) return
+      const type = form.value.projectType || projectType.value
+      if (!type || !permissions.can(projectPermissions(type).project.save)) open.value = false
+    },
+    { flush: 'sync' },
+  )
+  watch(
+    [
+      trash,
+      projectType,
+      () =>
+        queryKeys()
+          .filter((key) => permissions.can(key))
+          .join(','),
+    ],
+    ([, , readable]) => {
       generation++
       restoredProject.value = savedProject.value = undefined
       resetFilters()
       open.value = false
       task.error.value = ''
       list.resetScope()
-      void refresh()
+      usage.cancel()
+      usage.data.value = undefined
+      if (readable) void refresh()
     },
     { flush: 'sync' },
   )

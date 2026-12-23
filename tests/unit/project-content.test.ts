@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { effectScope, reactive, type EffectScope } from 'vue'
+import { permissionKey } from '@/shared/auth/provider'
+import { createApp, effectScope, reactive, type EffectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { extensions, type ProjectContentType } from '@/app/modules/extensions'
 import { availableProjectTypes, installedProjectMenus } from '@/app/modules/project-types'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import { usePreview } from '@/modules/protohub-manager-ui/views/preview/hooks/usePreview'
 import { usePublicShare } from '@/modules/protohub-manager-ui/views/share/hooks/usePublicShare'
 import { projectsApi, versionsApi, publicApi } from '@/modules/protohub-manager-ui/api'
@@ -86,9 +88,13 @@ const share: PublicShare = {
   versionName: 'V1',
   passwordRequired: true,
 }
+const app = createApp({})
+const granted = vi.fn((_key: string | string[]) => true)
+app.provide(permissionKey, { can: granted })
 let scope: EffectScope
 beforeEach(() => {
   vi.clearAllMocks()
+  granted.mockReturnValue(true)
   extensions.projectTypes.splice(0, extensions.projectTypes.length, provider)
   route.query = {}
   scope = effectScope()
@@ -99,6 +105,39 @@ beforeEach(() => {
 afterEach(() => {
   scope.stop()
   extensions.projectTypes.splice(0, extensions.projectTypes.length, ...registered)
+})
+it('maps only the historical design type and keeps every other resource separate', () => {
+  expect(projectPermissions(null)).toEqual(projectPermissions('prototype'))
+  expect(projectPermissions('ui_design').project.query).toBe('prototype-hub-design-project:query')
+  expect(projectPermissions('ui_example').version.save).toBe(
+    'prototype-hub-ui_example-version:save',
+  )
+  expect(projectPermissions('example').share.delete).toBe('prototype-hub-example-share:delete')
+})
+it('does not let prototype permissions open an extension version', async () => {
+  const p = projectPermissions()
+  granted.mockImplementation((key) => key === p.project.query || key === p.version.query)
+  const state = app.runWithContext(() => scope.run(() => usePreview())!)
+  await flushPromises()
+  expect(state.error.value).toBeTruthy()
+  expect(state.content.value).toBeUndefined()
+  expect(versionsApi.currentRevision).not.toHaveBeenCalled()
+})
+it('clears an extension preview on revocation even when prototype access remains', async () => {
+  const keys = reactive(
+    new Set([
+      projectPermissions('example').project.query,
+      projectPermissions('example').version.query,
+      projectPermissions().version.query,
+    ]),
+  )
+  granted.mockImplementation((key) => typeof key === 'string' && keys.has(key))
+  const state = app.runWithContext(() => scope.run(() => usePreview())!)
+  await flushPromises()
+  expect(state.content.value).toBeDefined()
+  keys.delete(projectPermissions('example').version.query)
+  expect(state.content.value).toBeUndefined()
+  expect(state.project.value).toBeUndefined()
 })
 it('offers only content types installed in both frontend and backend', () => {
   expect(
@@ -116,7 +155,7 @@ it('offers only content types installed in both frontend and backend', () => {
   ).toEqual([])
 })
 it('authorizes an immutable member revision then delegates before any HTML runtime request', async () => {
-  const state = scope.run(() => usePreview(undefined, () => 'u1'))!
+  const state = app.runWithContext(() => scope.run(() => usePreview(undefined, () => 'u1'))!)
   await flushPromises()
   expect(state.content.value).toEqual({ project, revision, actorId: 'u1' })
   expect(state.data.value).toBeUndefined()
@@ -125,7 +164,7 @@ it('authorizes an immutable member revision then delegates before any HTML runti
 })
 it('does not fall back to an iframe when a content module is unavailable', async () => {
   vi.mocked(projectsApi.get).mockResolvedValue({ ...project, projectType: 'missing' })
-  const state = scope.run(() => usePreview())!
+  const state = app.runWithContext(() => scope.run(() => usePreview())!)
   await flushPromises()
   expect(state.content.value).toBeUndefined()
   expect(state.error.value).toBeTruthy()

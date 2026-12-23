@@ -1,18 +1,19 @@
 import type { RouteRecordRaw } from 'vue-router'
+import { projectPermissionKeys } from '@/app/modules/project-types'
 import { protoPermissions } from './permissions'
 export const protectedRoutes: RouteRecordRaw[] = [
   {
     path: '/prototype-hub/search',
     name: 'PrototypeHub-search',
     component: () => import('../views/search/index.vue'),
-    meta: { permission: protoPermissions.version.query },
+    meta: { permission: projectPermissionKeys('version') },
   },
   {
     path: '/prototype-hub/projects/:id',
     alias: ['/protohub/projects/:id', '/PrototypeHub/projects/:id'],
     name: 'project-detail',
     component: () => import('@/modules/protohub-manager-ui/views/project/detail/index.vue'),
-    meta: { permission: protoPermissions.project.query },
+    meta: { permission: projectPermissionKeys('project') },
   },
 ]
 export const independentRoutes: RouteRecordRaw[] = [
@@ -34,7 +35,7 @@ export const independentRoutes: RouteRecordRaw[] = [
     ],
     name: 'PrototypeHub-preview-window',
     component: () => import('@/modules/protohub-manager-ui/views/preview/index.vue'),
-    meta: { standalone: true, permission: protoPermissions.version.query },
+    meta: { standalone: true, permission: projectPermissionKeys('version') },
   },
   {
     path: '/share/:token',

@@ -45,6 +45,24 @@ function dataDefault(menu: GrantMenu, selected: boolean) {
       access.granted = access.supportId === 'creator'
     })
 }
+// A project menu can grant read access independently of every mutation button.
+export function supportsViewGrant(menu: GrantMenu) {
+  return (
+    !menu.children?.length &&
+    !!menu.buttons?.length &&
+    (menu.code === 'prototype-hub/Recycle' ||
+      menu.permissions?.some(
+        (entry) =>
+          /^prototype-hub(?:-[a-z][a-z0-9_]*)?-project$/.test(entry.permission || entry.id || '') &&
+          entry.actions?.includes('query'),
+      ))
+  )
+}
+export function setViewGrant(menus: GrantMenu[], menu: GrantMenu, checked: boolean) {
+  if (!checked) return setMenuGrant(menus, menu, false)
+  menu.granted = true
+  updateGrantStates(menus)
+}
 export function updateGrantStates(menus: GrantMenu[]) {
   for (const menu of menus) {
     updateGrantStates(menu.children || [])
@@ -56,9 +74,10 @@ export function updateGrantStates(menus: GrantMenu[]) {
       ...(menu.buttons || []).map((button) => ({ granted: button.granted, partial: false })),
     ]
     if (options.length) {
+      const view = supportsViewGrant(menu) && (menu.granted || menu.indeterminate)
       menu.granted = options.every((option) => option.granted)
       menu.indeterminate =
-        !menu.granted && options.some((option) => option.granted || option.partial)
+        !menu.granted && (!!view || options.some((option) => option.granted || option.partial))
     } else menu.indeterminate = false
     if (protectedMenu(menu)) menu.granted = true
     if (menu.granted || menu.indeterminate) dataDefault(menu, true)

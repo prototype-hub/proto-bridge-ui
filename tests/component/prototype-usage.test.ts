@@ -329,6 +329,8 @@ it('cancels old project usage and ignores a late result after changing projects'
   let resolveOld!: (result: ApiResponse<VersionUsage>) => void
   const original = vi.mocked(request.get).getMockImplementation()!
   vi.mocked(request.get).mockImplementation((path, params, options) => {
+    if (path === '/prototype-hub/projects/p2')
+      return Promise.resolve(response({ ...project, id: 'p2' }))
     if (path === '/prototype-hub/versions/_usage' && usageProjectId(params) === 'p1') {
       oldSignal = options!.signal as AbortSignal
       return new Promise((resolve) => {
@@ -337,6 +339,9 @@ it('cancels old project usage and ignores a late result after changing projects'
     }
     return original(path, params, options)
   })
+  vi.mocked(request.post).mockResolvedValue(
+    response({ data: [], total: 0, pageIndex: 0, pageSize: 20 }),
+  )
   const { detail, router } = await render('detail')
   expect(detail.usage.data.value).toBeUndefined()
   await router.push('/prototype-hub/projects/p2')

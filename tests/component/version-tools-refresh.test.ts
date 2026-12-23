@@ -9,7 +9,11 @@ import ProjectDetail from '@/modules/protohub-manager-ui/views/project/detail/in
 import { projectTestPinia } from '../fixtures/project-session'
 import { ownerProjectAccess } from '../fixtures/project-access'
 import { useSession } from '@/app/stores/session'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import {
+  projectPermissions,
+  protoPermissions,
+} from '@/modules/protohub-manager-ui/routes/permissions'
+const p = projectPermissions('ui_design')
 const { toolSetup } = vi.hoisted(() => ({ toolSetup: vi.fn() }))
 vi.mock('@/shared/api/client', () => ({
   request: { get: vi.fn(), post: vi.fn(), put: vi.fn(), remove: vi.fn() },
@@ -17,7 +21,9 @@ vi.mock('@/shared/api/client', () => ({
 vi.mock('@/shared/api/public-client', () => ({ publicRequest: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('@/app/modules/extensions', () => ({
   contentType: () => undefined,
+  projectMenuCode: (type: string) => 'prototype-hub/' + type,
   extensions: {
+    projectTypes: [{ value: 'ui_design' }],
     versionTools: [
       {
         setup: () => {
@@ -110,7 +116,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
-async function render(allowed = Object.values(p).flatMap((resource) => Object.values(resource))) {
+async function render(
+  allowed = [protoPermissions, p, projectPermissions(projectType)].flatMap((keys) =>
+    Object.values(keys).flatMap((resource) => Object.values(resource)),
+  ),
+) {
   const pinia = projectTestPinia()
   const session = useSession(pinia)
   session.permissions = new Set(allowed)
@@ -228,6 +238,24 @@ it.each([
   },
 )
 
+it('does not expose prototype tools or writes to a read-only design member with prototype grants', async () => {
+  projectType = 'ui_design'
+  const { wrapper } = await render([
+    p.project.query,
+    p.version.query,
+    ...Object.values(protoPermissions.version),
+    protoPermissions.share.query,
+  ])
+  expect(wrapper.find('[data-version-tool]').exists()).toBe(false)
+  expect(wrapper.find('.version-management').exists()).toBe(false)
+  expect(wrapper.find(`button[aria-label="${protoLocales.zh.preview}"]`).exists()).toBe(true)
+  useSession().permissions = new Set([
+    protoPermissions.project.query,
+    protoPermissions.version.query,
+  ])
+  await flushPromises()
+  expect(wrapper.find(`button[aria-label="${protoLocales.zh.preview}"]`).exists()).toBe(false)
+})
 it('updates prototype-only entrances when the current project changes while keeping UI management', async () => {
   projectType = 'prototype'
   const { wrapper, router } = await render()

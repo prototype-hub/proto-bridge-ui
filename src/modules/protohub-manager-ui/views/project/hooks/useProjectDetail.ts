@@ -14,7 +14,8 @@ import { contentType } from '@/app/modules/extensions'
 import { useSession } from '@/app/stores/session'
 import { t } from '@/shared/i18n'
 import { usePermissions } from '@/shared/auth/provider'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissionKeys } from '@/app/modules/project-types'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import type {
   Version,
   ProjectFolder,
@@ -40,6 +41,12 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
   const session = useSession()
   let generation = 0
   const permissions = usePermissions()
+  const project = shallowRef<Project>()
+  const p = computed(() => projectPermissions(project.value?.projectType))
+  const versionKeys = projectPermissionKeys('version')
+  const projectKeys = projectPermissionKeys('project')
+  const readKeys = [...projectKeys, ...versionKeys]
+  const readable = computed(() => new Set(readKeys.filter((key) => permissions.can(key))))
   const uploadOpen = ref(false)
   const uploadContext = ref<UploadContext>({ projectId: id.value })
   const shareVersion = ref<Version>()
@@ -55,26 +62,30 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
     usage.data.value = undefined
   })
   const usage = useResource<VersionUsage | undefined>(async (signal) => {
-    if (!id.value || legacyRecycle.value || !permissions.can(p.version.query)) return undefined
-    const epoch = actor.requirePermission(p.project.query)
+    if (!project.value || legacyRecycle.value || !permissions.can(p.value.version.query))
+      return undefined
+    const epoch = actor.requirePermission(p.value.project.query)
     const result = await versionsApi.usage(id.value, { signal, silent: true })
     return actor.current(epoch) ? result : undefined
   }, undefined)
-  const project = shallowRef<Project>()
   const list = usePrototypeList<Version>(
     async (query, options) => {
       if (!id.value || legacyRecycle.value)
         return { data: [], total: 0, pageIndex: 0, pageSize: query.pageSize || 20 }
       try {
         const projectId = id.value
-        const actorEpoch = actor.requirePermission(p.project.query)
+        if (!projectKeys.some((key) => permissions.can(key)))
+          throw new Error(t('proto.projectUnavailable'))
+        const actorEpoch = actor.requirePermission(projectKeys)
         const loaded = await projectsApi.get(projectId, options)
         if (options.signal?.aborted || !actor.current(actorEpoch))
           return { data: [], total: 0, pageIndex: 0, pageSize: 20 }
-        if (loaded.id !== projectId) throw new Error(t('proto.projectUnavailable'))
+        const scoped = projectPermissions(loaded.projectType)
+        if (loaded.id !== projectId || !permissions.can(scoped.project.query))
+          throw new Error(t('proto.projectUnavailable'))
         // Project administration does not imply permission to query its version contents.
         const directory = contentType(loaded.projectType)?.directory
-        const canQuery = permissions.can(p.version.query)
+        const canQuery = permissions.can(scoped.version.query)
         const result =
           canQuery && directory
             ? await directory.query(projectId, folderId.value, query, options)
@@ -133,14 +144,18 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
   }
   async function refresh() {
     if (!canReload()) return
-    await Promise.all([resource.load(), loadUsage()])
+    const current = generation
+    usage.cancel()
+    usage.data.value = undefined
+    await resource.load()
+    if (current === generation) await loadUsage()
   }
   function upload(version?: Version, importing = false) {
     if (
       resource.loading.value ||
       !actor.current() ||
       !projectAllows(resource.data.value.project, 'edit') ||
-      !permissions.can(p.version.save) ||
+      !permissions.can(p.value.version.save) ||
       version?.migrationRequired
     )
       return
@@ -157,6 +172,7 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
     if (
       resource.loading.value ||
       !actor.current() ||
+      !permissions.can(p.value.version.query) ||
       !projectAllows(resource.data.value.project, 'read') ||
       version.projectId !== id.value ||
       version.migrationRequired
@@ -179,6 +195,7 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
     if (
       resource.loading.value ||
       !actor.current() ||
+      !permissions.can(p.value.version.delete) ||
       !projectAllows(resource.data.value.project, 'edit')
     )
       return
@@ -199,15 +216,40 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
   }
   onScopeDispose(() => generation++)
   watch(
-    () => permissions.can(p.version.save),
+    () => permissions.can(p.value.project.save),
+    (allowed) => {
+      if (!allowed) membersOpen.value = false
+    },
+    { flush: 'sync' },
+  )
+  watch(
+    () => permissions.can(p.value.version.save),
     (allowed) => {
       if (!allowed) uploadOpen.value = false
     },
     { flush: 'sync' },
   )
   watch(
-    [id, legacyRecycle, folderId, () => permissions.can(p.version.query)],
-    ([projectId, recycle, , canRead], [previousId, wasRecycle, , couldRead]) => {
+    () => permissions.can(p.value.share.query),
+    (allowed) => {
+      if (!allowed) shareVersion.value = undefined
+    },
+    { flush: 'sync' },
+  )
+  watch(
+    [id, legacyRecycle, folderId, readable],
+    (
+      [projectId, recycle, folder, canRead],
+      [previousId, wasRecycle, previousFolder, couldRead],
+    ) => {
+      const scopeChanged =
+        !project.value ||
+        projectId !== previousId ||
+        recycle !== wasRecycle ||
+        [p.value.project.query, p.value.version.query].some(
+          (key) => canRead.has(key) !== couldRead?.has(key),
+        )
+      if (!scopeChanged && folder === previousFolder) return
       generation++
       task.error.value = ''
       shareVersion.value = undefined
@@ -215,7 +257,9 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
       uploadOpen.value = false
       membersOpen.value = false
       list.resetScope()
-      if (projectId !== previousId || recycle !== wasRecycle || canRead !== couldRead) {
+      usage.cancel()
+      usage.data.value = undefined
+      if (scopeChanged) {
         folders.value = []
         project.value = undefined
       }
@@ -225,7 +269,7 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
       }
       if (legacyRecycle.value) {
         // Old deep links use the actual granted menu URL, and never query deleted data here.
-        const target = permissions.can(p.version.query)
+        const target = versionKeys.some((key) => permissions.can(key))
           ? recycleListLocation(router, session.menus, id.value)
           : undefined
         const current = generation

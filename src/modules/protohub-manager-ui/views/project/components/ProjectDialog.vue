@@ -15,6 +15,8 @@ import { useResource } from '@/shared/composables/useResource'
 import { availableProjectTypes } from '@/app/modules/project-types'
 import { contentType } from '@/app/modules/extensions'
 import { useI18n } from 'vue-i18n'
+import { usePermissions } from '@/shared/auth/provider'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import type { ProjectInput, ProjectDraft } from '@/modules/protohub-manager-ui/types'
 import FormModal from '@/shared/components/FormModal.vue'
 import ProjectCover from './ProjectCover.vue'
@@ -67,8 +69,11 @@ const types = useResource(
   async (signal) => availableProjectTypes(await projectsApi.types({ signal, silent: true })),
   [],
 )
+const permissions = usePermissions()
 const typeOptions = computed(() =>
-  types.data.value.map((type) => ({ value: type.value, label: t(type.labelKey) })),
+  types.data.value
+    .filter((type) => permissions.can(projectPermissions(type.value).project.save))
+    .map((type) => ({ value: type.value, label: t(type.labelKey) })),
 )
 const typeLabel = computed(() => {
   const value = localForm.projectType || 'prototype'

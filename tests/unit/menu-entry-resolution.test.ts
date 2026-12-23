@@ -229,7 +229,7 @@ describe('build-time menu entry resolution', () => {
       '/PrototypeHub/projects/p1',
     ]) {
       expect(router.resolve(path).name).toBe('project-detail')
-      expect(router.resolve(path).meta.permission).toBe('prototype-hub-project:query')
+      expect(router.resolve(path).meta.permission).toContain('prototype-hub-project:query')
     }
     expect(router.resolve('/protohub/projects/p1/versions/v1').name).toBe(
       'PrototypeHub-preview-window',

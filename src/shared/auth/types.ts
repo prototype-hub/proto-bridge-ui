@@ -5,6 +5,7 @@ export interface MenuButton {
   description?: string
   permissions?: ResourcePermission[]
   i18nName?: string
+  i18nMessages?: Record<string, string>
 }
 export interface ResourcePermission {
   id?: string
