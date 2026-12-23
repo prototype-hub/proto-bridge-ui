@@ -10,12 +10,14 @@ import { deleted } from '@/shared/utils/feedback'
 import { ApiError } from '@/shared/api/errors'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
 import { recycleListLocation } from '@/modules/protohub-manager-ui/utils/project-navigation'
+import { contentType } from '@/app/modules/extensions'
 import { useSession } from '@/app/stores/session'
 import { t } from '@/shared/i18n'
 import { usePermissions } from '@/shared/auth/provider'
 import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
 import type {
   Version,
+  ProjectFolder,
   UploadContext,
   Project,
   VersionUsage,
@@ -24,6 +26,15 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
   const route = useRoute()
   const router = useRouter()
   const id = computed(() => (typeof route.params.id === 'string' ? route.params.id : ''))
+  const folderId = computed(
+    () => (typeof route.query.folder === 'string' && route.query.folder) || undefined,
+  )
+  const folders = shallowRef<ProjectFolder[]>([])
+  const filteringFiles = ref(false)
+  const currentFolder = computed(() => folders.value.find((item) => item.id === folderId.value))
+  function openFolder(folder?: string) {
+    return router.push({ query: { ...route.query, folder } })
+  }
   const task = useTask()
   const legacyRecycle = computed(() => route.query.recycle === 'versions')
   const session = useSession()
@@ -37,6 +48,7 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
   const actor = useProjectActor(() => {
     generation++
     project.value = undefined
+    folders.value = []
     list.resetScope()
     uploadOpen.value = membersOpen.value = false
     shareVersion.value = historyVersion.value = undefined
@@ -61,19 +73,38 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
           return { data: [], total: 0, pageIndex: 0, pageSize: 20 }
         if (loaded.id !== projectId) throw new Error(t('proto.projectUnavailable'))
         // Project administration does not imply permission to query its version contents.
-        const versions = permissions.can(p.version.query)
-          ? await versionsApi.query(projectId, query, options)
-          : { data: [], total: 0, pageIndex: 0, pageSize: query.pageSize || 20 }
+        const directory = contentType(loaded.projectType)?.directory
+        const canQuery = permissions.can(p.version.query)
+        const result =
+          canQuery && directory
+            ? await directory.query(projectId, folderId.value, query, options)
+            : {
+                folders: [],
+                files: canQuery
+                  ? await versionsApi.query(projectId, query, options)
+                  : { data: [], total: 0, pageIndex: 0, pageSize: query.pageSize || 20 },
+              }
+        const versions = result.files
         if (options.signal?.aborted || !actor.current(actorEpoch))
           return { data: [], total: 0, pageIndex: 0, pageSize: 20 }
         if (versions.data.some((version) => version.projectId !== loaded.id))
           throw new Error(t('proto.projectUnavailable'))
+        if (
+          canQuery &&
+          directory &&
+          folderId.value &&
+          !result.folders.some((item) => item.id === folderId.value)
+        )
+          throw new Error(t('proto.projectUnavailable'))
+        folders.value = result.folders
+        filteringFiles.value = !!directory && !!(query.keyword || query.terms?.length)
         project.value = loaded
         if (!projectAllows(loaded, 'manageMembers')) membersOpen.value = false
         return versions
       } catch (cause) {
         if (!options.signal?.aborted) {
           project.value = undefined
+          folders.value = []
           membersOpen.value = false
         }
         throw cause
@@ -104,11 +135,12 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
     if (!canReload()) return
     await Promise.all([resource.load(), loadUsage()])
   }
-  function upload(version?: Version) {
+  function upload(version?: Version, importing = false) {
     if (
       resource.loading.value ||
       !actor.current() ||
       !projectAllows(resource.data.value.project, 'edit') ||
+      !permissions.can(p.version.save) ||
       version?.migrationRequired
     )
       return
@@ -116,6 +148,8 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
       projectId: id.value,
       version,
       projectType: resource.data.value.project?.projectType,
+      folder: currentFolder.value,
+      importing,
     }
     uploadOpen.value = true
   }
@@ -165,8 +199,15 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
   }
   onScopeDispose(() => generation++)
   watch(
-    () => [id.value, legacyRecycle.value],
-    () => {
+    () => permissions.can(p.version.save),
+    (allowed) => {
+      if (!allowed) uploadOpen.value = false
+    },
+    { flush: 'sync' },
+  )
+  watch(
+    [id, legacyRecycle, folderId, () => permissions.can(p.version.query)],
+    ([projectId, recycle, , canRead], [previousId, wasRecycle, , couldRead]) => {
       generation++
       task.error.value = ''
       shareVersion.value = undefined
@@ -174,7 +215,10 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
       uploadOpen.value = false
       membersOpen.value = false
       list.resetScope()
-      project.value = undefined
+      if (projectId !== previousId || recycle !== wasRecycle || canRead !== couldRead) {
+        folders.value = []
+        project.value = undefined
+      }
       if (!id.value) {
         void refresh()
         return
@@ -199,6 +243,10 @@ export function useProjectDetail(canReload: () => boolean = () => true) {
   )
   return {
     resource,
+    folders,
+    filteringFiles,
+    folderId,
+    openFolder,
     usage,
     loadUsage,
     refresh,

@@ -19,6 +19,7 @@ import {
 import { useParentMenu } from '@/app/composables/useNavigation'
 import { useI18n } from 'vue-i18n'
 import {
+  FileTextOutlined,
   UploadOutlined,
   ShareAltOutlined,
   DeleteOutlined,
@@ -118,6 +119,10 @@ const permissions = usePermissions()
 const organizationProtected = ref(false)
 const {
   resource,
+  folders,
+  filteringFiles,
+  folderId,
+  openFolder,
   usage,
   loadUsage,
   refresh,
@@ -138,8 +143,19 @@ const {
   preview,
   remove,
 } = useProjectDetail(() => !organizationProtected.value)
+const searchKey = ref(0)
 function versionChanged() {
   uploadOpen.value = false
+  if (
+    browsing.value &&
+    !uploadContext.value.version &&
+    (filteringFiles.value || pagination.current !== 1)
+  ) {
+    searchKey.value++
+    void resetSearch()
+    void loadUsage()
+    return
+  }
   void refresh()
 }
 const migration = useRevisionMigration(
@@ -167,8 +183,35 @@ async function closeMigration() {
   trigger?.focus()
 }
 const provider = computed(() => contentType(resource.data.value.project?.projectType))
-const list = computed(() =>
-  projectListLocation(router, session.menus, route.query, resource.data.value.project?.projectType),
+const list = computed(() => {
+  const query = { ...route.query }
+  delete query.folder
+  return projectListLocation(router, session.menus, query, resource.data.value.project?.projectType)
+})
+const browsing = computed(() => !!provider.value?.directory && session.can(p.version.query))
+const folderCount = computed(
+  () => folders.value.filter((item) => (item.parentId || undefined) === folderId.value).length,
+)
+const canCreate = computed(
+  () =>
+    !usage.loading.value &&
+    !resource.loading.value &&
+    !usage.error.value &&
+    usage.data.value?.versions.canCreate === true,
+)
+const directoryProps = computed(() =>
+  browsing.value
+    ? {
+        project: resource.data.value.project,
+        folderId: folderId.value,
+        folders: folders.value,
+        canCreate: canCreate.value,
+        loading: resource.loading.value,
+        onOpen: openFolder,
+        onCreate: (importing: boolean) => canCreate.value && upload(undefined, importing),
+        onChanged: refresh,
+      }
+    : {},
 )
 useParentMenu(() => (provider.value ? list.value.path : undefined))
 const prototypeProject = computed(() =>
@@ -305,7 +348,9 @@ watch(
       {{ t('proto.statisticsShareEntry') }}
     </p>
     <prototype-list-toolbar
+      :key="JSON.stringify([route.params.id, folderId, searchKey])"
       v-model:keyword="search"
+      :files="browsing"
       :inert="organizationProtected || undefined"
       :sort="sort"
       :loading="resource.loading.value"
@@ -326,18 +371,12 @@ watch(
       @retry="loadUsage"
     >
       <template #actions>
-        <span ref="creationAction"
+        <span v-if="!provider?.directory" ref="creationAction"
           ><permission-button
             v-if="projectAllows(resource.data.value.project, 'edit')"
             :permission="p.version.save"
             type="primary"
-            :disabled="
-              usage.loading.value ||
-              resource.loading.value ||
-              !!usage.error.value ||
-              (!prototypeProject && !provider) ||
-              usage.data.value?.versions.canCreate !== true
-            "
+            :disabled="!canCreate || (!prototypeProject && !provider)"
             @click="upload()"
             >{{ t(provider?.createLabelKey || 'proto.upload') }}</permission-button
           ></span
@@ -346,7 +385,11 @@ watch(
     </capacity-notice>
     <div v-if="resource.data.value.project" class="version-list-heading">
       <h2 ref="listHeading" tabindex="-1">
-        {{ t(provider?.versionEditor ? 'proto.files' : 'proto.versions') }}
+        {{
+          browsing
+            ? resource.data.value.project.name
+            : t(provider?.versionEditor ? 'proto.files' : 'proto.versions')
+        }}
       </h2>
       <div class="version-list-actions">
         <component
@@ -387,8 +430,13 @@ watch(
           ><team-outlined />{{ t('proto.members') }}</permission-button
         >
       </div>
-      <span class="muted">{{ t('proto.listResults', { count: pagination.total }) }}</span>
+      <span class="muted">{{
+        t('proto.listResults', { count: pagination.total + folderCount })
+      }}</span>
     </div>
+    <a-button v-if="folderId && resource.error.value" @click="openFolder()">{{
+      t('proto.rootFolder')
+    }}</a-button>
     <load-state
       :loading="resource.loading.value"
       :retain="!!resource.data.value.project"
@@ -397,6 +445,7 @@ watch(
       ><div
         ref="shareEntries"
         class="panel stack project-versions-panel"
+        :class="{ 'directory-panel': browsing }"
         :inert="organizationProtected || undefined"
       >
         <a-alert v-if="task.error.value" type="error" :message="task.error.value" />
@@ -412,145 +461,177 @@ watch(
             )
           "
         />
-        <data-table
-          class="version-table"
-          :rows="resource.data.value.versions"
-          :columns="columns"
-          :pagination="pagination"
-          @page="page"
-          ><template #cell="{ column, record }">
-            <div v-if="column.dataIndex === 'versionName'" class="version-summary">
-              <strong class="version-name">{{ record.versionName }}</strong>
-              <p v-if="record.description" class="version-description">{{ record.description }}</p>
-              <div class="version-metadata">
-                <a-tag
-                  :color="
-                    record.migrationRequired
-                      ? 'orange'
-                      : record.status === 'ready'
-                        ? 'green'
-                        : 'red'
+        <component
+          :is="browsing && provider?.directory ? provider.directory.panel : 'div'"
+          v-bind="directoryProps"
+        >
+          <data-table
+            v-if="!folderCount || pagination.total || filteringFiles"
+            class="version-table"
+            :rows="resource.data.value.versions"
+            :columns="columns"
+            :pagination="browsing && pagination.total <= 10 ? false : pagination"
+            @page="page"
+            ><template #cell="{ column, record }">
+              <div v-if="column.dataIndex === 'versionName'" class="version-summary">
+                <file-text-outlined v-if="browsing" class="file-icon" aria-hidden="true" />
+                <button
+                  v-if="
+                    browsing &&
+                    record.status === 'ready' &&
+                    !record.migrationRequired &&
+                    projectAllows(resource.data.value.project, 'read')
+                  "
+                  type="button"
+                  class="version-name file-preview"
+                  @click="preview(record)"
+                >
+                  {{ record.versionName }}
+                </button>
+                <strong v-else class="version-name">{{ record.versionName }}</strong>
+                <p v-if="record.description" class="version-description">
+                  {{ record.description }}
+                </p>
+                <div class="version-metadata">
+                  <a-tag
+                    :color="
+                      record.migrationRequired
+                        ? 'orange'
+                        : record.status === 'ready'
+                          ? 'green'
+                          : 'red'
+                    "
+                  >
+                    {{
+                      t(
+                        record.migrationRequired
+                          ? 'proto.revisionMigration'
+                          : `proto.${record.status}`,
+                      )
+                    }}
+                  </a-tag>
+                  <span v-if="!record.migrationRequired" class="muted">{{
+                    t('proto.revisionCount', { count: record.revisionCount })
+                  }}</span>
+                </div>
+              </div>
+              <span v-else-if="column.dataIndex === 'createdAt'" class="version-created">
+                <span class="mobile-label">{{ t('common.createdAt') }} · </span
+                >{{ new Date(record.createdAt).toLocaleString() }}
+              </span>
+              <div v-else-if="column.key === 'actions'" class="version-actions">
+                <action-button
+                  v-if="record.migrationRequired && migration.allowed.value"
+                  :label="t('proto.revisionMigrationAction')"
+                  :icon="DatabaseOutlined"
+                  :permission="p.version.save"
+                  :data-version-migration="record.id"
+                  @action="migration.open(record)"
+                />
+                <permission-button
+                  v-else-if="projectAllows(resource.data.value.project, 'read')"
+                  :permission="p.version.query"
+                  type="link"
+                  :aria-label="t('proto.preview')"
+                  :disabled="record.status !== 'ready' || record.migrationRequired"
+                  @click="preview(record)"
+                  ><eye-outlined aria-hidden="true" />{{ t('proto.preview') }}</permission-button
+                >
+                <action-button
+                  v-if="projectAllows(resource.data.value.project, 'read')"
+                  :permission="p.version.query"
+                  :label="t('proto.revisionHistory')"
+                  :icon="HistoryOutlined"
+                  :data-version-history="record.id"
+                  :disabled="record.migrationRequired"
+                  @action="historyVersion = record"
+                />
+                <permission-button
+                  v-if="
+                    provider?.versionEditor && projectAllows(resource.data.value.project, 'edit')
+                  "
+                  :permission="p.version.save"
+                  type="link"
+                  :disabled="record.migrationRequired"
+                  @click="upload(record)"
+                >
+                  {{ t(provider.editLabelKey || 'common.edit') }}
+                </permission-button>
+                <component
+                  :is="provider.directory.fileAction"
+                  v-if="browsing && provider?.directory && resource.data.value.project"
+                  :project="resource.data.value.project"
+                  :version="record"
+                  :disabled="resource.loading.value"
+                  @changed="refresh"
+                />
+                <template v-if="prototypeProject && resource.data.value.project">
+                  <span
+                    v-for="(tool, index) in extensions.versionTools"
+                    :key="index"
+                    :ref="(element) => registerVersionTool(record.id, index, element)"
+                    class="version-tool-slot"
+                    ><component
+                      :is="tool"
+                      :project="resource.data.value.project"
+                      :version="record"
+                      @changed="refreshVersionTool(record.id, index)"
+                  /></span>
+                </template>
+                <details
+                  v-if="canManageVersion"
+                  class="version-management"
+                  :data-share-manage="
+                    projectAllows(resource.data.value.project, 'manageShares') &&
+                    session.can(p.share.query) &&
+                    record.status === 'ready' &&
+                    !record.migrationRequired
+                      ? record.id
+                      : undefined
                   "
                 >
-                  {{
-                    t(
-                      record.migrationRequired
-                        ? 'proto.revisionMigration'
-                        : `proto.${record.status}`,
-                    )
-                  }}
-                </a-tag>
-                <span v-if="!record.migrationRequired" class="muted">{{
-                  t('proto.revisionCount', { count: record.revisionCount })
-                }}</span>
+                  <summary :aria-label="t('proto.manageVersion')">
+                    <a-tooltip :title="t('proto.manageVersion')"
+                      ><more-outlined aria-hidden="true"
+                    /></a-tooltip>
+                  </summary>
+                  <a-space :size="4">
+                    <action-button
+                      v-if="
+                        !provider?.versionEditor &&
+                        projectAllows(resource.data.value.project, 'edit')
+                      "
+                      :label="t('proto.update')"
+                      :icon="UploadOutlined"
+                      :permission="p.version.save"
+                      :disabled="
+                        record.migrationRequired || (!prototypeProject && !provider?.importFile)
+                      "
+                      @action="upload(record)"
+                    />
+                    <action-button
+                      v-if="projectAllows(resource.data.value.project, 'manageShares')"
+                      :label="t('proto.share')"
+                      :icon="ShareAltOutlined"
+                      :permission="p.share.query"
+                      :disabled="record.status !== 'ready' || record.migrationRequired"
+                      @action="shareVersion = record"
+                    />
+                    <action-button
+                      v-if="projectAllows(resource.data.value.project, 'edit')"
+                      :label="t('common.delete')"
+                      :icon="DeleteOutlined"
+                      :permission="p.version.delete"
+                      danger
+                      :disabled="task.busy.value"
+                      :confirm="t('proto.versionDeleteConfirm')"
+                      @action="remove(record.id)"
+                    />
+                  </a-space>
+                </details>
               </div>
-            </div>
-            <span v-else-if="column.dataIndex === 'createdAt'" class="version-created">
-              <span class="mobile-label">{{ t('common.createdAt') }} · </span
-              >{{ new Date(record.createdAt).toLocaleString() }}
-            </span>
-            <div v-else-if="column.key === 'actions'" class="version-actions">
-              <action-button
-                v-if="record.migrationRequired && migration.allowed.value"
-                :label="t('proto.revisionMigrationAction')"
-                :icon="DatabaseOutlined"
-                :permission="p.version.save"
-                :data-version-migration="record.id"
-                @action="migration.open(record)"
-              />
-              <permission-button
-                v-else-if="projectAllows(resource.data.value.project, 'read')"
-                :permission="p.version.query"
-                type="link"
-                :aria-label="t('proto.preview')"
-                :disabled="record.status !== 'ready' || record.migrationRequired"
-                @click="preview(record)"
-                ><eye-outlined aria-hidden="true" />{{ t('proto.preview') }}</permission-button
-              >
-              <action-button
-                v-if="projectAllows(resource.data.value.project, 'read')"
-                :permission="p.version.query"
-                :label="t('proto.revisionHistory')"
-                :icon="HistoryOutlined"
-                :data-version-history="record.id"
-                :disabled="record.migrationRequired"
-                @action="historyVersion = record"
-              />
-              <permission-button
-                v-if="provider?.versionEditor && projectAllows(resource.data.value.project, 'edit')"
-                :permission="p.version.save"
-                type="link"
-                :disabled="record.migrationRequired"
-                @click="upload(record)"
-              >
-                {{ t(provider.editLabelKey || 'common.edit') }}
-              </permission-button>
-              <template v-if="prototypeProject && resource.data.value.project">
-                <span
-                  v-for="(tool, index) in extensions.versionTools"
-                  :key="index"
-                  :ref="(element) => registerVersionTool(record.id, index, element)"
-                  class="version-tool-slot"
-                  ><component
-                    :is="tool"
-                    :project="resource.data.value.project"
-                    :version="record"
-                    @changed="refreshVersionTool(record.id, index)"
-                /></span>
-              </template>
-              <details
-                v-if="canManageVersion"
-                class="version-management"
-                :data-share-manage="
-                  projectAllows(resource.data.value.project, 'manageShares') &&
-                  session.can(p.share.query) &&
-                  record.status === 'ready' &&
-                  !record.migrationRequired
-                    ? record.id
-                    : undefined
-                "
-              >
-                <summary :aria-label="t('proto.manageVersion')">
-                  <a-tooltip :title="t('proto.manageVersion')"
-                    ><more-outlined aria-hidden="true"
-                  /></a-tooltip>
-                </summary>
-                <a-space :size="4">
-                  <action-button
-                    v-if="
-                      !provider?.versionEditor && projectAllows(resource.data.value.project, 'edit')
-                    "
-                    :label="t('proto.update')"
-                    :icon="UploadOutlined"
-                    :permission="p.version.save"
-                    :disabled="
-                      record.migrationRequired || (!prototypeProject && !provider?.importFile)
-                    "
-                    @action="upload(record)"
-                  />
-                  <action-button
-                    v-if="projectAllows(resource.data.value.project, 'manageShares')"
-                    :label="t('proto.share')"
-                    :icon="ShareAltOutlined"
-                    :permission="p.share.query"
-                    :disabled="record.status !== 'ready' || record.migrationRequired"
-                    @action="shareVersion = record"
-                  />
-                  <action-button
-                    v-if="projectAllows(resource.data.value.project, 'edit')"
-                    :label="t('common.delete')"
-                    :icon="DeleteOutlined"
-                    :permission="p.version.delete"
-                    danger
-                    :disabled="task.busy.value"
-                    :confirm="t('proto.versionDeleteConfirm')"
-                    @action="remove(record.id)"
-                  />
-                </a-space>
-              </details>
-            </div>
-          </template>
-        </data-table></div></load-state
+            </template> </data-table
+        ></component></div></load-state
     ><revision-migration-dialog
       v-if="migration.target.value"
       v-model:confirmed="migration.confirmed.value"
@@ -573,6 +654,8 @@ watch(
       :key="resource.data.value.project.id"
       :project="resource.data.value.project"
       :version="uploadContext.version"
+      :folder="uploadContext.folder"
+      :importing="uploadContext.importing"
       @close="uploadOpen = false"
       @changed="versionChanged" />
     <upload-dialog
@@ -638,6 +721,58 @@ watch(
   overflow-wrap: anywhere;
   max-width: 75ch;
 }
+.project-versions-panel.directory-panel {
+  padding: 0;
+  container-type: inline-size;
+}
+.directory-panel .version-table :deep(thead) {
+  display: none;
+}
+.directory-panel .version-table :deep(table) {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.file-preview {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+  color: var(--color-text);
+  text-align: start;
+  cursor: pointer;
+}
+.file-preview:hover {
+  color: var(--color-primary);
+}
+.file-preview:focus-visible {
+  outline: 2px solid var(--color-primary);
+}
+.directory-panel .version-actions {
+  gap: 4px;
+  justify-content: flex-end;
+}
+.directory-panel .version-actions :deep(.ant-btn-link) {
+  padding-inline: 6px;
+}
+
+@media (width > 767px) {
+  .directory-panel .version-table :deep(.ant-table-row > td) {
+    padding-block: 10px;
+  }
+}
+.directory-panel .version-summary {
+  gap: 3px;
+  position: relative;
+  padding-inline-start: 34px;
+}
+.directory-panel .version-summary :deep(.file-icon) {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-primary);
+  font-size: 21px;
+}
 .project-versions-panel {
   width: 100%;
   min-width: 0;
@@ -659,6 +794,7 @@ watch(
   margin-inline-start: auto;
 }
 .version-list-heading h2 {
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 16px;
 }
