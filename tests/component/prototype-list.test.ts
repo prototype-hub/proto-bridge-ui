@@ -2,7 +2,6 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { extensions, type ProjectContentType } from '@/app/modules/extensions'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { projectTestPinia } from '../fixtures/project-session'
 import { usePrototypeList } from '@/modules/protohub-manager-ui/views/project/hooks/usePrototypeList'
@@ -381,6 +380,7 @@ it('scopes extension pages, creation and stale responses to the active folder an
   try {
     const read = ref(true)
     const write = ref(true)
+    const prototypeRead = ref(true)
     vi.mocked(request.get).mockImplementation(async (url) => ({
       success: true,
       status: 200,
@@ -407,8 +407,11 @@ it('scopes extension pages, creation and stale responses to the active folder an
             plugins: [router, projectTestPinia()],
             provide: {
               [permissionKey]: {
-                can: (key: string) =>
-                  key === p.version.query ? read.value : key !== p.version.save || write.value,
+                can: (key: string) => {
+                  if (key === 'prototype-hub-library-version:query') return read.value
+                  if (key === 'prototype-hub-version:query') return prototypeRead.value
+                  return !key.endsWith(':save') || write.value
+                },
               },
             },
           },
@@ -430,8 +433,15 @@ it('scopes extension pages, creation and stale responses to the active folder an
     state.upload(undefined, true)
     expect(state.uploadContext.value).toMatchObject({ folder: folders[1], importing: true })
     expect(state.uploadOpen.value).toBe(true)
+    state.membersOpen.value = true
     write.value = false
     expect(state.uploadOpen.value).toBe(false)
+    expect(state.membersOpen.value).toBe(false)
+    prototypeRead.value = false
+    await flushPromises()
+    expect(state.resource.data.value.versions).toEqual([file])
+    expect(state.folders.value).toEqual(folders)
+    expect(query).toHaveBeenCalledTimes(2)
     await state.openFolder()
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ focus: 'keep' })

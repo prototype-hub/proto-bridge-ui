@@ -4,6 +4,7 @@ import { Select } from 'ant-design-vue'
 import ProjectDialog from '@/modules/protohub-manager-ui/views/project/components/ProjectDialog.vue'
 import { projectsApi } from '@/modules/protohub-manager-ui/api'
 import { extensions } from '@/app/modules/extensions'
+import { permissionKey } from '@/shared/auth/provider'
 import { i18n } from '@/shared/i18n'
 import { protoLocales } from '@/modules/protohub-manager-ui/locales'
 vi.mock('vue-router', () => ({ onBeforeRouteLeave: vi.fn(), onBeforeRouteUpdate: vi.fn() }))
@@ -48,7 +49,7 @@ afterEach(() => {
   extensions.projectTypes.splice(0, extensions.projectTypes.length, ...initial)
   vi.unstubAllGlobals()
 })
-function render(editing = false) {
+function render(editing = false, can: (key: string) => boolean = () => true) {
   const wrapper = mount(ProjectDialog, {
     props: {
       open: true,
@@ -57,6 +58,7 @@ function render(editing = false) {
     },
     global: {
       plugins: [i18n],
+      provide: { [permissionKey]: { can } },
       stubs: {
         FormModal: {
           emits: ['submit'],

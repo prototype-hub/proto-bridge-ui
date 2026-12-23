@@ -33,7 +33,7 @@ import { DownOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons-vu
 import { useI18n } from 'vue-i18n'
 import { useShares } from '@/modules/protohub-manager-ui/views/project/hooks/useShares'
 import type { Project, Share, Version } from '@/modules/protohub-manager-ui/types'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import PermissionButton from '@/shared/components/PermissionButton.vue'
 import LoadState from '@/shared/components/LoadState.vue'
 import TextEllipsis from '@/shared/components/TextEllipsis.vue'
@@ -54,6 +54,7 @@ const props = defineProps({
 const emit = defineEmits<{ close: [] }>()
 const { t, locale } = useI18n()
 const permissions = usePermissions()
+const p = computed(() => projectPermissions(props.project?.projectType))
 const prototypeProject = computed(() => isPrototypeProjectType(props.project?.projectType))
 const createOpen = ref(false)
 const createForm = ref<HTMLElement>()
@@ -117,7 +118,7 @@ const canCreate = computed(
   () =>
     !props.version?.migrationRequired &&
     projectAllows(props.project, 'manageShares') &&
-    permissions.can(p.share.save),
+    permissions.can(p.value.share.save),
 )
 watch(
   () => [
@@ -125,7 +126,7 @@ watch(
     props.project?.id,
     prototypeProject.value,
     props.project?.capabilities?.manageShares,
-    permissions.can(p.share.save),
+    permissions.can(p.value.share.save),
   ],
   () => {
     reviewTarget.value = undefined
@@ -251,7 +252,7 @@ type LifecycleAction = 'enabled' | 'rotate' | 'revoke' | 'delete'
 function confirmAction(share: Share, action: LifecycleAction) {
   if (task.busy.value) return
   const versionId = props.version?.id
-  const permission = action === 'delete' ? p.share.delete : p.share.save
+  const permission = action === 'delete' ? p.value.share.delete : p.value.share.save
   if (!permissions.can(permission)) return
   const label =
     action === 'enabled'

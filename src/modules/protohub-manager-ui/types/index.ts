@@ -105,6 +105,7 @@ export interface VersionUsage {
   versions: Capacity
 }
 export interface Version {
+  projectType?: string
   deletedTime?: number | null
   id: string
   projectId: string

@@ -1,5 +1,6 @@
-import { projectMenuCode } from '@/app/modules/extensions'
+import { extensions, projectMenuCode } from '@/app/modules/extensions'
 import type { LocationQuery, Router } from 'vue-router'
+import { projectPermissions } from '../routes/permissions'
 import type { ServerMenu } from '@/shared/auth/types'
 import {
   componentMap,
@@ -10,6 +11,26 @@ import {
   resolveProjectMenuComponent,
 } from '../menu-entry'
 import { resolveMenuEntryCode } from '@/shared/router/menu-entry'
+
+/** Entry points outside a project must use a registered menu the actor can still query. */
+export function firstProjectListPath(
+  router: Pick<Router, 'getRoutes'>,
+  can: (key: string) => boolean,
+) {
+  const routes = router.getRoutes()
+  for (const type of ['prototype', ...extensions.projectTypes.map(({ value }) => value)]) {
+    if (!can(projectPermissions(type).project.query)) continue
+    const code = type === 'prototype' ? projectComponentCode : projectMenuCode(type)
+    const menu = routes.find(
+      (route) =>
+        !route.aliasOf &&
+        String(route.name).startsWith('menu:') &&
+        route.meta.menuComponentCode === code,
+    )
+    if (menu) return menu.path
+  }
+  return undefined
+}
 
 /** Resolve the registered project menu rather than assuming its administrator-configurable URL. */
 export function projectListLocation(

@@ -136,6 +136,7 @@ async function previewPage(ui = false, path = '/preview/p1/v1') {
   const wrapper = mount(ui ? PreviewView : harness, {
     global: {
       plugins: [router, i18n],
+      provide: { [permissionKey]: { can: () => true } },
       stubs: {
         PrototypeWorkspace: {
           props: ['context'],

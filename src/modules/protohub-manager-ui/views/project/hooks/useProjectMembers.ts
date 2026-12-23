@@ -1,10 +1,10 @@
-import { reactive, ref, shallowRef, watch, onScopeDispose, type Ref } from 'vue'
+import { computed, reactive, ref, shallowRef, watch, onScopeDispose, type Ref } from 'vue'
 import { projectsApi } from '@/modules/protohub-manager-ui/api'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
 import { ApiError } from '@/shared/api/errors'
 import { t } from '@/shared/i18n'
 import { usePermissions } from '@/shared/auth/provider'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import { useProjectActor } from './useProjectActor'
 import type { Project, ProjectMember, MemberCandidate } from '@/modules/protohub-manager-ui/types'
 
@@ -36,11 +36,12 @@ export function useProjectMembers(
   let searchTimer: ReturnType<typeof setTimeout> | undefined
 
   const permissions = usePermissions()
+  const p = computed(() => projectPermissions(project.value?.projectType))
   const actor = useProjectActor(clear)
   const allowed = () =>
     open.value &&
     actor.current() &&
-    permissions.can(p.project.save) &&
+    permissions.can(p.value.project.save) &&
     projectAllows(project.value, 'manageMembers')
   const active = (current: number, signal: AbortSignal) =>
     current === generation && !signal.aborted && allowed()
@@ -232,7 +233,7 @@ export function useProjectMembers(
       () => project.value?.role,
       () => project.value?.capabilities?.manageMembers,
       () => project.value?.claimRequired,
-      () => permissions.can(p.project.save),
+      () => permissions.can(p.value.project.save),
     ],
     () => {
       clear()

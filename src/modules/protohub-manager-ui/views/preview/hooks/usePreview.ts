@@ -4,6 +4,8 @@ import { projectsApi, versionsApi } from '@/modules/protohub-manager-ui/api'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
 import { previewIdentity } from '@/modules/protohub-manager-ui/utils/preview-location'
 import { runtimePageUrl } from '@/modules/protohub-manager-ui/utils/urls'
+import { usePermissions } from '@/shared/auth/provider'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import { ApiError } from '@/shared/api/errors'
 import { t } from '@/shared/i18n'
 import { contentType, type MemberContentContext } from '@/app/modules/extensions'
@@ -12,6 +14,11 @@ import type { WorkspaceContext, Project, Revision } from '@/modules/protohub-man
 /** Renew the original member grant without replacing the workspace or its fixed revision. */
 export function usePreview(onMemberUnavailable?: () => void, actorId: () => string = () => '') {
   const route = useRoute()
+  const permissions = usePermissions()
+  const allowed = (selected: Project) => {
+    const scoped = projectPermissions(selected.projectType)
+    return permissions.can(scoped.project.query) && permissions.can(scoped.version.query)
+  }
   const data = shallowRef<WorkspaceContext>()
   const content = shallowRef<MemberContentContext>()
   const project = shallowRef<Project>()
@@ -120,6 +127,7 @@ export function usePreview(onMemberUnavailable?: () => void, actorId: () => stri
       if (
         selectedProject.id !== projectId ||
         version.projectId !== projectId ||
+        !allowed(selectedProject) ||
         !projectAllows(selectedProject, 'read')
       ) {
         onMemberUnavailable?.()
@@ -140,6 +148,7 @@ export function usePreview(onMemberUnavailable?: () => void, actorId: () => stri
         onMemberUnavailable?.()
         throw new Error(t('proto.projectUnavailable'))
       }
+      if (!allowed(selectedProject)) return expire(true)
       if ((selectedProject.projectType || 'prototype') !== 'prototype') {
         if (!contentType(selectedProject.projectType))
           throw new Error(t('proto.projectTypeUnavailable'))
@@ -158,6 +167,7 @@ export function usePreview(onMemberUnavailable?: () => void, actorId: () => stri
         versionsApi.revisionPreviewSession(versionId, selectedRevision.id, options),
       ])
       if (current !== generation || request.signal.aborted) return
+      if (!allowed(selectedProject)) return expire(true)
       if (!Number.isFinite(previewSession.expiresAt) || previewSession.expiresAt <= Date.now())
         throw new Error(t('proto.previewExpired'))
       runtimePageUrl(previewSession.runtimeBaseUrl, selectedRevision.entryFile)
@@ -189,6 +199,13 @@ export function usePreview(onMemberUnavailable?: () => void, actorId: () => stri
       if (current === generation) loading.value = false
     }
   }
+  watch(
+    () => !project.value || allowed(project.value),
+    (canRead) => {
+      if (!canRead) expire(true)
+    },
+    { flush: 'sync' },
+  )
   let loadedScope = ''
   const key = computed(() =>
     JSON.stringify([

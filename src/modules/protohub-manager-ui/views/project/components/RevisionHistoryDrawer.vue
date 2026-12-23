@@ -21,7 +21,7 @@ import { useI18n } from 'vue-i18n'
 import { usePermissions } from '@/shared/auth/provider'
 import type { Project, Revision, Version } from '@/modules/protohub-manager-ui/types'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import { useRevisions } from '@/modules/protohub-manager-ui/views/project/hooks/useRevisions'
 import DataTable from '@/shared/components/DataTable.vue'
 import LoadState from '@/shared/components/LoadState.vue'
@@ -61,12 +61,13 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 const permissions = usePermissions()
+const p = computed(() => projectPermissions(props.project?.projectType))
 const open = computed(
   () =>
     !!props.version &&
     projectAllows(props.project, 'read') &&
     props.version.projectId === props.project?.id &&
-    permissions.can(p.version.query),
+    permissions.can(p.value.version.query),
 )
 const state = useRevisions(toRef(props, 'version'), open)
 const router = useRouter()

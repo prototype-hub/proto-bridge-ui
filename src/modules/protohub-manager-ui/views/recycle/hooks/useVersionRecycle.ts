@@ -2,7 +2,8 @@ import { onScopeDispose, watch, type Ref } from 'vue'
 import { versionsApi } from '@/modules/protohub-manager-ui/api'
 import type { Version } from '@/modules/protohub-manager-ui/types'
 import { usePrototypeList } from '@/modules/protohub-manager-ui/views/project/hooks/usePrototypeList'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissionKeys } from '@/app/modules/project-types'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import { usePermissions } from '@/shared/auth/provider'
 import { useTask } from '@/shared/composables/useTask'
 import { ApiError } from '@/shared/api/errors'
@@ -12,10 +13,11 @@ import { t } from '@/shared/i18n'
 /** null rejects an invalid route filter; undefined means all server-authorized editable projects. */
 export function useVersionRecycle(projectId: Ref<string | undefined | null>, active: Ref<boolean>) {
   const permissions = usePermissions()
+  const queries = projectPermissionKeys('version')
   const task = useTask()
   let generation = 0
   const list = usePrototypeList<Version>(async (query, options) => {
-    if (!active.value || !permissions.can(p.version.query))
+    if (!active.value || !queries.some((key) => permissions.can(key)))
       return { data: [], total: 0, pageIndex: 0, pageSize: query.pageSize || 20 }
     const scope = projectId.value
     if (scope === null) throw new Error(t('proto.recycleFilterInvalid'))
@@ -24,7 +26,11 @@ export function useVersionRecycle(projectId: Ref<string | undefined | null>, act
     if (
       result.data.some(
         (row) =>
-          !row.id || !row.projectId || !row.deletedTime || (scope && row.projectId !== scope),
+          !row.id ||
+          !row.projectId ||
+          !row.deletedTime ||
+          (scope && row.projectId !== scope) ||
+          !permissions.can(projectPermissions(row.projectType).version.query),
       )
     )
       throw new Error(t('proto.projectUnavailable'))
@@ -34,8 +40,8 @@ export function useVersionRecycle(projectId: Ref<string | undefined | null>, act
   async function restore(version: Version) {
     if (
       !active.value ||
-      !permissions.can(p.version.query) ||
-      !permissions.can(p.version.save) ||
+      !permissions.can(projectPermissions(version.projectType).version.query) ||
+      !permissions.can(projectPermissions(version.projectType).version.save) ||
       !list.resource.data.value.some(
         (row) => row.id === version.id && row.projectId === version.projectId,
       )
@@ -59,7 +65,7 @@ export function useVersionRecycle(projectId: Ref<string | undefined | null>, act
     })
   }
   watch(
-    () => [projectId.value, active.value, permissions.can(p.version.query)],
+    [projectId, active, ...queries.map((key) => () => permissions.can(key))],
     () => {
       generation++
       task.error.value = ''

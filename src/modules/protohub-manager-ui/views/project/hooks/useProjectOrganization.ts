@@ -11,7 +11,7 @@ import {
   validOrganization,
 } from '@/modules/protohub-manager-ui/utils/project-organization'
 import { projectAllows } from '@/modules/protohub-manager-ui/utils/project-access'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import { usePermissions } from '@/shared/auth/provider'
 import { secureId } from '@/shared/utils/secure-id'
 import { ApiError } from '@/shared/api/errors'
@@ -32,6 +32,7 @@ export function useProjectOrganization(
   updated: (value: Project, kind: Operation['kind']) => void,
 ) {
   const permissions = usePermissions()
+  const p = computed(() => projectPermissions(project.value?.projectType))
   const open = ref(false),
     busy = ref(false),
     unknown = ref(false),
@@ -56,13 +57,13 @@ export function useProjectOrganization(
   const canFavorite = computed(
     () =>
       !actor.denied.value &&
-      permissions.can(p.project.query) &&
+      permissions.can(p.value.project.query) &&
       projectAllows(project.value, 'read'),
   )
   const canEdit = computed(
     () =>
       !actor.denied.value &&
-      permissions.can(p.project.save) &&
+      permissions.can(p.value.project.save) &&
       projectAllows(project.value, 'edit'),
   )
   const locked = computed(() => busy.value || unknown.value)
@@ -96,7 +97,7 @@ export function useProjectOrganization(
       throw new Error('Invalid project response')
   }
   async function execute(operation: Operation) {
-    const permission = operation.kind === 'favorite' ? p.project.query : p.project.save
+    const permission = operation.kind === 'favorite' ? p.value.project.query : p.value.project.save
     if (
       busy.value ||
       !actor.current() ||
@@ -196,9 +197,9 @@ export function useProjectOrganization(
     if (unknown.value && pending && !busy.value) return execute(pending)
   }
   async function refreshVersion() {
-    if (busy.value || !actor.current() || !permissions.can(p.project.query)) return
+    if (busy.value || !actor.current() || !permissions.can(p.value.project.query)) return
     const epoch = generation,
-      actorEpoch = actor.requirePermission(p.project.query)
+      actorEpoch = actor.requirePermission(p.value.project.query)
     busy.value = true
     try {
       const value = await projectsApi.get(project.value.id, { silent: true })
@@ -227,8 +228,8 @@ export function useProjectOrganization(
   watch(
     () => [
       project.value.id,
-      permissions.can(p.project.query),
-      permissions.can(p.project.save),
+      permissions.can(p.value.project.query),
+      permissions.can(p.value.project.save),
       projectAllows(project.value, 'read'),
       projectAllows(project.value, 'edit'),
     ],

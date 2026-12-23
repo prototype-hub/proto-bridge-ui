@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { reactive, ref } from 'vue'
 import { usePreview } from '@/modules/protohub-manager-ui/views/preview/hooks/usePreview'
 import { projectsApi, versionsApi } from '@/modules/protohub-manager-ui/api'
+import { permissionKey } from '@/shared/auth/provider'
 import { ApiError } from '@/shared/api/errors'
 import { hookHarness } from '../fixtures/hook-harness'
 vi.mock('vue-router', () => ({ useRoute: () => route }))
@@ -39,6 +40,7 @@ async function setup() {
     hookHarness(() => {
       state = usePreview(unavailable, () => actor.value)
     }),
+    { global: { provide: { [permissionKey]: { can: () => true } } } },
   )
   await flushPromises()
   return state.data.value

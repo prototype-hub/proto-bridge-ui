@@ -2,6 +2,7 @@
 defineOptions({ name: 'ProjectsView' })
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { extensions, projectMenuCode } from '@/app/modules/extensions'
+import { projectComponentCode } from '@/modules/protohub-manager-ui/menu-entry'
 import { computed, nextTick, reactive, ref, toRef, watch } from 'vue'
 import type { Project } from '@/modules/protohub-manager-ui/types'
 import { Pagination as APagination, Card as ACard, Alert as AAlert } from 'ant-design-vue'
@@ -15,7 +16,8 @@ import {
 } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { useProjects } from '@/modules/protohub-manager-ui/views/project/hooks/useProjects'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissionKeys } from '@/app/modules/project-types'
+import { projectPermissions } from '@/modules/protohub-manager-ui/routes/permissions'
 import PrototypeListToolbar from '@/modules/protohub-manager-ui/views/project/components/PrototypeListToolbar.vue'
 import ProjectListToolbar from './components/ProjectListToolbar.vue'
 import ProjectOrganizationActions from './components/ProjectOrganizationActions.vue'
@@ -45,9 +47,11 @@ const provider = computed(() =>
   ),
 )
 // Older installations without separate content menus keep their original all-types entry.
-const fixedType = computed(() => {
+const fixedType = computed<string | undefined>((previous) => {
   if (props.recycled) return undefined
   if (provider.value) return provider.value.value
+  // During navigation the outgoing list sees the next route before unmount.
+  if (route.meta?.menuComponentCode !== projectComponentCode) return previous
   return extensions.projectTypes.some((type) =>
     router
       .getRoutes?.()
@@ -56,6 +60,11 @@ const fixedType = computed(() => {
     ? 'prototype'
     : undefined
 })
+const creationPermission = computed(() =>
+  fixedType.value
+    ? projectPermissions(fixedType.value).project.save
+    : projectPermissionKeys('project', 'save'),
+)
 const protectedProjects = reactive(new Set<string>())
 const organizationProtected = computed(() => protectedProjects.size > 0)
 const {
@@ -153,7 +162,7 @@ watch(
       <template #action
         ><permission-button
           v-if="versionRecycle"
-          :permission="p.version.query"
+          :permission="projectPermissions(restoredProject.projectType).version.query"
           @click="router.push(versionRecycle)"
           >{{ t('proto.openVersionRecycle') }}</permission-button
         ></template
@@ -182,7 +191,7 @@ watch(
       <template v-if="!trash" #actions>
         <span ref="creationAction"
           ><permission-button
-            :permission="p.project.save"
+            :permission="creationPermission"
             type="primary"
             :disabled="
               usage.loading.value ||
@@ -206,7 +215,7 @@ watch(
       </h2>
       <div class="list-heading-actions">
         <router-link
-          v-if="!embedded && !trash && session.can(p.version.query)"
+          v-if="!embedded && !trash && session.can(projectPermissions(fixedType).version.query)"
           :to="{ name: 'PrototypeHub-search' }"
           >{{ t('proto.searchEntry') }}</router-link
         >
@@ -261,7 +270,7 @@ watch(
                   v-if="trash && projectAllows(project, 'deleteProject')"
                   :label="t('proto.restore')"
                   :icon="UndoOutlined"
-                  :permission="p.project.save"
+                  :permission="projectPermissions(project.projectType).project.save"
                   :disabled="task.busy.value"
                   :confirm="t('proto.projectRestoreConfirm')"
                   @action="restore(project)"
@@ -286,7 +295,7 @@ watch(
                   v-if="!trash && projectAllows(project, 'edit')"
                   :label="t('common.edit')"
                   :icon="EditOutlined"
-                  :permission="p.project.save"
+                  :permission="projectPermissions(project.projectType).project.save"
                   :disabled="organizationProtected"
                   @action="edit(project)"
                 />
@@ -294,7 +303,7 @@ watch(
                   v-if="!trash && projectAllows(project, 'deleteProject')"
                   :label="t('common.delete')"
                   :icon="DeleteOutlined"
-                  :permission="p.project.delete"
+                  :permission="projectPermissions(project.projectType).project.delete"
                   danger
                   :disabled="task.busy.value || organizationProtected"
                   :confirm="t('proto.projectDeleteConfirm')"

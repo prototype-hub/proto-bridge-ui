@@ -1,6 +1,6 @@
 import { onScopeDispose, ref, watch } from 'vue'
 import { projectsApi } from '@/modules/protohub-manager-ui/api'
-import { protoPermissions as p } from '@/modules/protohub-manager-ui/routes/permissions'
+import { projectPermissionKeys } from '@/app/modules/project-types'
 import { trimProjectLabel } from '@/modules/protohub-manager-ui/utils/project-organization'
 import { useProjectActor } from './useProjectActor'
 import { usePermissions } from '@/shared/auth/provider'
@@ -8,6 +8,7 @@ import { usePermissions } from '@/shared/auth/provider'
 /** Bounded distinct value pages are scoped by the server, independently from list filters. */
 export function useProjectLabelOptions(kind: 'group' | 'tag') {
   const permissions = usePermissions()
+  const queryKeys = projectPermissionKeys('project')
   const values = ref<string[]>([]),
     total = ref(0),
     loading = ref(false),
@@ -26,14 +27,19 @@ export function useProjectLabelOptions(kind: 'group' | 'tag') {
     error.value = ''
   }
   const actor = useProjectActor(clear)
+  watch(
+    queryKeys.map((key) => () => permissions.can(key)),
+    clear,
+    { flush: 'sync' },
+  )
   async function load(search = keyword, append = false) {
     if (
-      !permissions.can(p.project.query) ||
+      !queryKeys.some((key) => permissions.can(key)) ||
       !actor.current() ||
       (append && (loading.value || values.value.length >= total.value))
     )
       return
-    const epoch = actor.requirePermission(p.project.query)
+    const epoch = actor.requirePermission(queryKeys)
     const current = ++serial
     controller?.abort()
     controller = new AbortController()
