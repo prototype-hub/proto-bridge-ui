@@ -20,6 +20,7 @@ import { useParentMenu } from '@/app/composables/useNavigation'
 import { useI18n } from 'vue-i18n'
 import {
   FileTextOutlined,
+  EditOutlined,
   UploadOutlined,
   ShareAltOutlined,
   DeleteOutlined,
@@ -548,8 +549,20 @@ watch(
                   :disabled="record.migrationRequired"
                   @action="historyVersion = record"
                 />
-                <permission-button
+                <action-button
                   v-if="
+                    provider?.value === 'document' &&
+                    provider?.versionEditor &&
+                    projectAllows(resource.data.value.project, 'edit')
+                  "
+                  :label="t(provider.editLabelKey || 'common.edit')"
+                  :icon="EditOutlined"
+                  :permission="p.version.save"
+                  :disabled="record.migrationRequired"
+                  @action="upload(record)"
+                />
+                <permission-button
+                  v-else-if="
                     provider?.versionEditor && projectAllows(resource.data.value.project, 'edit')
                   "
                   :permission="p.version.save"
